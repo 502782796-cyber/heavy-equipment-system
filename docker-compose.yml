@@ -1,0 +1,70 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: hes_mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD}"
+      MYSQL_DATABASE: heavy_equipment
+      MYSQL_USER: hes_user
+      MYSQL_PASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD}"
+    # ports:
+    #   - "3306:3306"
+    volumes:
+      - ./sql:/docker-entrypoint-initdb.d
+      - mysql_data:/var/lib/mysql
+    networks:
+      - hes_network
+    healthcheck:
+      test: ["CMD-SHELL", 'MYSQL_PWD="$${MYSQL_ROOT_PASSWORD}" mysqladmin ping -h localhost -uroot']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: hes_backend
+    restart: always
+    environment:
+      NODE_ENV: production
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: heavy_equipment
+      DB_USER: hes_user
+      DB_PASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD}"
+      JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET}"
+      CALENDAR_CRON_TOKEN: "${CALENDAR_CRON_TOKEN:-}"
+      PORT: 3000
+    # ports:
+    #   - "3000:3000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - hes_network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: hes_frontend
+    restart: always
+    environment:
+      VITE_API_URL: http://localhost:3000/api
+    ports:
+      - "8081:80"
+    depends_on:
+      - backend
+    networks:
+      - hes_network
+
+volumes:
+  mysql_data:
+
+networks:
+  hes_network:
+    driver: bridge

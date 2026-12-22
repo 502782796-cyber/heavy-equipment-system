@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>重型设备租赁系统 - 主题预览</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#1a1a2e;color:#eee;min-height:100vh}
+  
+  .header{text-align:center;padding:40px 20px 20px;background:linear-gradient(135deg,#0f0c29,#302b63,#24243e)}
+  .header h1{font-size:28px;margin-bottom:8px;background:linear-gradient(90deg,#667eea,#764ba2);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  .header p{color:#999;font-size:14px}
+  
+  .themes-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:24px;max-width:1200px;margin:32px auto;padding:0 24px 60px}
+  .theme-card{background:#24243e;border-radius:16px;overflow:hidden;border:2px solid transparent;cursor:pointer;transition:all .3s;position:relative}
+  .theme-card:hover{border-color:#667eea;transform:translateY(-4px);box-shadow:0 12px 40px rgba(102,126,234,.3)}
+  .theme-card.selected{border-color:#764ba2;box-shadow:0 0 20px rgba(118,75,162,.5)}
+  .theme-card.selected::after{content:'✓';position:absolute;top:12px;right:12px;width:28px;height:28px;background:#764ba2;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700}
+  
+  .preview{height:280px;position:relative;overflow:hidden}
+  
+  .theme-info{padding:16px 20px}
+  .theme-name{font-size:18px;font-weight:700;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+  .theme-desc{font-size:13px;color:#888;line-height:1.6}
+  .theme-tags{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+  .theme-tag{padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600}
+  
+  /* === Theme 1: 深蓝科技 (Current) === */
+  .t1 .preview{background:#0A1628}
+  .t1 .sidebar{position:absolute;left:0;top:0;bottom:0;width:80px;background:#0A1628;border-right:1px solid rgba(255,255,255,.06)}
+  .t1 .logo-dot{position:absolute;left:22px;top:16px;width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#1677FF,#00D4FF)}
+  .t1 .nav-item{position:absolute;left:10px;width:60px;height:8px;background:rgba(139,163,199,.3);border-radius:4px}
+  .t1 .nav-item.active{background:rgba(22,119,255,.15)}
+  .t1 .nav-item.active::before{content:'';position:absolute;left:-10px;top:50%;transform:translateY(-50%);width:3px;height:14px;background:#00D4FF;border-radius:2px}
+  .t1 .header-bar{position:absolute;top:0;right:0;left:80px;height:48px;background:#fff;border-bottom:1px solid #E2EAF4}
+  .t1 .cards{position:absolute;top:60px;right:16px;left:96px;display:flex;gap:8px}
+  .t1 .mini-card{flex:1;height:52px;border-radius:8px;display:flex;align-items:center;gap:6px;padding:0 8px}
+  .t1 .mini-card.c1{background:#fff}.t1 .mini-card.c1 .dot{background:#1677FF}
+  .t1 .mini-card.c2{background:#fff}.t1 .mini-card.c2 .dot{background:#22C55E}
+  .t1 .mini-card.c3{background:#fff}.t1 .mini-card.c3 .dot{background:#F59E0B}
+  .t1 .mini-card.c4{background:#fff}.t1 .mini-card.c4 .dot{background:#EF4444}
+  .t1 .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+  .t1 .lines{flex:1;display:flex;flex-direction:column;gap:3px}
+  .t1 .line{height:3px;border-radius:2px}
+  .t1 .line.w{background:#d0d0d0}.t1 .line.n{background:#e0e0e0}
+  .t1 .content-area{position:absolute;top:128px;right:16px;left:96px;bottom:16px;background:#fff;border-radius:10px}
+  .t1 .table-row{display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid #f0f0f0}
+  .t1 .table-row:last-child{border:none}
+  .t1 .cell{height:6px;border-radius:3px;background:#e8e8e8}
+  .t1 .badge{width:20px;height:10px;border-radius:4px}
+  .t1 .badge.green{background:#22C55E}.t1 .badge.blue{background:#1677FF}.t1 .badge.orange{background:#F59E0B}.t1 .badge.red{background:#EF4444}
+  .t1 .theme-tag{background:rgba(22,119,255,.15);color:#1677FF}
+  
+  /* === Theme 2: 工业黑橙 === */
+  .t2 .preview{background:#1a1a1a}
+  .t2 .sidebar{position:absolute;left:0;top:0;bottom:0;width:80px;background:linear-gradient(180deg,#2d2d2d,#1a1a1a);border-right:1px solid #333}
+  .t2 .logo-dot{position:absolute;left:22px;top:16px;width:36px;height:36px;border-radius:8px;background:linear-gradient(135deg,#FF6B00,#FF9800)}
+  .t2 .nav-item{position:absolute;left:10px;width:60px;height:8px;background:#333;border-radius:4px}
+  .t2 .nav-item.active{background:rgba(255,107,0,.2)}
+  .t2 .nav-item.active::before{content:'';position:absolute;left:-10px;top:50%;transform:translateY(-50%);width:3px;height:14px;background:#FF6B00;border-radius:2px}
+  .t2 .header-bar{position:absolute;top:0;right:0;left:80px;height:48px;background:#2d2d2d;border-bottom:1px solid #333}
+  .t2 .header-bar::before{content:'';position:absolute;left:16px;top:50%;transform:translateY(-50%);width:60px;height:8px;border-radius:4px;background:#555}
+  .t2 .cards{position:absolute;top:60px;right:16px;left:96px;display:flex;gap:8px}
+  .t2 .mini-card{flex:1;height:52px;border-radius:8px;background:#2d2d2d;display:flex;align-items:center;gap:6px;padding:0 8px}
+  .t2 .mini-card .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+  .t2 .mini-card:nth-child(1) .dot{background:#FF6B00}
+  .t2 .mini-card:nth-child(2) .dot{background:#4CAF50}
+  .t2 .mini-card:nth-child(3) .dot{background:#2196F3}
+  .t2 .mini-card:nth-child(4) .dot{background:#FF9800}
+  .t2 .mini-card .lines{flex:1;display:flex;flex-direction:column;gap:3px}
+  .t2 .mini-card .line{height:3px;border-radius:2px;background:#444}
+  .t2 .content-area{position:absolute;top:128px;right:16px;left:96px;bottom:16px;background:#2d2d2d;border-radius:10px}
+  .t2 .table-row{display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid #333}
+  .t2 .table-row:last-child{border:none}
+  .t2 .cell{height:6px;border-radius:3px;background:#444}
+  .t2 .badge{width:20px;height:10px;border-radius:4px}
+  .t2 .badge.green{background:#4CAF50}.t2 .badge.blue{background:#2196F3}.t2 .badge.orange{background:#FF9800}.t2 .badge.red{background:#f44336}
+  .t2 .theme-tag{background:rgba(255,107,0,.2);color:#FF9800}
+  
+  /* === Theme 3: 清新翠绿 === */
+  .t3 .preview{background:#f0f7f4}
+  .t3 .sidebar{position:absolute;left:0;top:0;bottom:0;width:80px;background:linear-gradient(180deg,#0D5C2E,#0A4A24);border-right:1px solid rgba(255,255,255,.05)}
+  .t3 .logo-dot{position:absolute;left:22px;top:16px;width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#22C55E,#4ADE80)}
+  .t3 .nav-item{position:absolute;left:10px;width:60px;height:8px;background:rgba(255,255,255,.15);border-radius:4px}
+  .t3 .nav-item.active{background:rgba(34,197,94,.2)}
+  .t3 .nav-item.active::before{content:'';position:absolute;left:-10px;top:50%;transform:translateY(-50%);width:3px;height:14px;background:#4ADE80;border-radius:2px}
+  .t3 .header-bar{position:absolute;top:0;right:0;left:80px;height:48px;background:#fff;border-bottom:1px solid #e0e8e3}
+  .t3 .header-bar::before{content:'';position:absolute;left:16px;top:50%;transform:translateY(-50%);width:60px;height:8px;border-radius:4px;background:#d0d8d3}
+  .t3 .cards{position:absolute;top:60px;right:16px;left:96px;display:flex;gap:8px}
+  .t3 .mini-card{flex:1;height:52px;border-radius:8px;background:#fff;display:flex;align-items:center;gap:6px;padding:0 8px;border:1px solid #e0e8e3}
+  .t3 .mini-card .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+  .t3 .mini-card:nth-child(1) .dot{background:#22C55E}
+  .t3 .mini-card:nth-child(2) .dot{background:#1677FF}
+  .t3 .mini-card:nth-child(3) .dot{background:#F59E0B}
+  .t3 .mini-card:nth-child(4) .dot{background:#0D5C2E}
+  .t3 .mini-card .lines{flex:1;display:flex;flex-direction:column;gap:3px}
+  .t3 .mini-card .line{height:3px;border-radius:2px;background:#e0e8e3}
+  .t3 .content-area{position:absolute;top:128px;right:16px;left:96px;bottom:16px;background:#fff;border-radius:10px;border:1px solid #e0e8e3}
+  .t3 .table-row{display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid #f0f4f2}
+  .t3 .table-row:last-child{border:none}
+  .t3 .cell{height:6px;border-radius:3px;background:#e8ede9}
+  .t3 .badge{width:20px;height:10px;border-radius:4px}
+  .t3 .badge.green{background:#22C55E}.t3 .badge.blue{background:#1677FF}.t3 .badge.orange{background:#F59E0B}.t3 .badge.red{background:#EF4444}
+  .t3 .theme-tag{background:rgba(34,197,94,.12);color:#22C55E}
+  
+  /* === Theme 4: 紫罗兰 === */
+  .t4 .preview{background:#faf5ff}
+  .t4 .sidebar{position:absolute;left:0;top:0;bottom:0;width:80px;background:linear-gradient(180deg,#4C1D95,#3B0764);border-right:1px solid rgba(255,255,255,.08)}
+  .t4 .logo-dot{position:absolute;left:22px;top:16px;width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#8B5CF6,#A78BFA)}
+  .t4 .nav-item{position:absolute;left:10px;width:60px;height:8px;background:rgba(255,255,255,.1);border-radius:4px}
+  .t4 .nav-item.active{background:rgba(139,92,246,.2)}
+  .t4 .nav-item.active::before{content:'';position:absolute;left:-10px;top:50%;transform:translateY(-50%);width:3px;height:14px;background:#A78BFA;border-radius:2px}
+  .t4 .header-bar{position:absolute;top:0;right:0;left:80px;height:48px;background:#fff;border-bottom:1px solid #ede5f7}
+  .t4 .header-bar::before{content:'';position:absolute;left:16px;top:50%;transform:translateY(-50%);width:60px;height:8px;border-radius:4px;background:#ddd0ed}
+  .t4 .cards{position:absolute;top:60px;right:16px;left:96px;display:flex;gap:8px}
+  .t4 .mini-card{flex:1;height:52px;border-radius:8px;background:#fff;display:flex;align-items:center;gap:6px;padding:0 8px;border:1px solid #ede5f7}
+  .t4 .mini-card .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+  .t4 .mini-card:nth-child(1) .dot{background:#8B5CF6}
+  .t4 .mini-card:nth-child(2) .dot{background:#22C55E}
+  .t4 .mini-card:nth-child(3) .dot{background:#F59E0B}
+  .t4 .mini-card:nth-child(4) .dot{background:#EC4899}
+  .t4 .mini-card .lines{flex:1;display:flex;flex-direction:column;gap:3px}
+  .t4 .mini-card .line{height:3px;border-radius:2px;background:#ede5f7}
+  .t4 .content-area{position:absolute;top:128px;right:16px;left:96px;bottom:16px;background:#fff;border-radius:10px;border:1px solid #ede5f7}
+  .t4 .table-row{display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid #f5f0fa}
+  .t4 .table-row:last-child{border:none}
+  .t4 .cell{height:6px;border-radius:3px;background:#ede5f7}
+  .t4 .badge{width:20px;height:10px;border-radius:4px}
+  .t4 .badge.green{background:#22C55E}.t4 .badge.blue{background:#8B5CF6}.t4 .badge.orange{background:#F59E0B}.t4 .badge.red{background:#EC4899}
+  .t4 .theme-tag{background:rgba(139,92,246,.12);color:#8B5CF6}
+
+  .footer{text-align:center;padding:20px;color:#555;font-size:13px}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🏗️ 重型设备租赁运营系统 - 主题设计</h1>
+  <p>4 个主题方案，点击选择后告诉我编号即可应用</p>
+</div>
+
+<div class="themes-grid">
+
+  <!-- Theme 1: 深蓝科技 (当前主题) -->
+  <div class="theme-card t1" onclick="selectTheme(1)">
+    <div class="preview">
+      <div class="sidebar"></div>
+      <div class="logo-dot"></div>
+      <div class="nav-item" style="top:64px"></div>
+      <div class="nav-item active" style="top:84px"></div>
+      <div class="nav-item" style="top:104px"></div>
+      <div class="nav-item" style="top:124px"></div>
+      <div class="nav-item" style="top:144px"></div>
+      <div class="header-bar"></div>
+      <div class="cards">
+        <div class="mini-card c1"><div class="dot"></div><div class="lines"><div class="line w" style="width:50%"></div><div class="line n" style="width:30%"></div></div></div>
+        <div class="mini-card c2"><div class="dot"></div><div class="lines"><div class="line w" style="width:45%"></div><div class="line n" style="width:25%"></div></div></div>
+        <div class="mini-card c3"><div class="dot"></div><div class="lines"><div class="line w" style="width:55%"></div><div class="line n" style="width:35%"></div></div></div>
+        <div class="mini-card c4"><div class="dot"></div><div class="lines"><div class="line w" style="width:40%"></div><div class="line n" style="width:28%"></div></div></div>
+      </div>
+      <div class="content-area">
+        <div class="table-row"><div class="cell" style="width:40px"></div><div class="cell" style="flex:1"></div><div class="cell" style="width:30px"></div><div class="badge green"></div></div>
+        <div class="table-row"><div class="cell" style="width:40px"></div><div class="cell" style="flex:1"></div><div class="cell" style="width:30px"></div><div class="badge blue"></div></div>
+        <div class="table-row"><div class="cell" style="width:40px"></div><div class="cell" style="flex:1"></div><div class="cell" style="width:30px"></div><div class="badge orange"></div></div>
+        <div class="table-row"><div class="cell" style="width:40px"></div><div class="cell" style="flex:1"></div><div class="cell" style="width:30px"></div><div class="badge green"></div></div>
+        <div class="table-row"><div class="cell" style="width:40px"></div><div class="cell" style="flex:1"></div><div class="cell" style="width:30px"></div><div class="badge red"></div></div>
+      </div>
+    </div>
+    <div class="theme-info">
+      <div class="theme-name">🌊 深蓝科技 <span style="font-size:12px;color:#666;font-weight:400">（当前）</span></div>
+      <div class="theme-desc">深蓝侧栏 + 白色卡片 + 冷青色调点缀，专业沉稳的企业管理系统风格，视觉层次分明。</div>
+      <div class="theme-tags"><span class="theme-tag">专业</span><span class="theme-tag">沉稳</span><span class="theme-tag">科技感</span></div>
+    </div>
+  </div>
+
+  <!-- Theme 2: 工业黑橙 -->
+  <div class="theme-card t2" onclick="selectTheme(2)">
+    <div class="preview">
+      <div class="sidebar"></div>
+      <div class="logo-dot"></div>
+      <div class="nav-item" style="top:64px"></div>
+      <div class="nav-item active" style="top:84px"></div>
+      <div class="nav-item" style="top:104px"></div>
+      <div class="nav-item" style="top:124px"></div>
+      <div class="nav-item" style="top:144px"></div>
+      <div class="header-bar"></div>
+      <div class="cards">
+        <div class="mini-card"><div class="dot"></div><div class="lines"><div class="line" style="width:50%"></div><div class="line" style="width:30%"></div></div></div>
+        <div class="mini-card"><div class="dot"></div><div class="lines"><div class="line" style="width:45%"></div><div class="line" style="width:25%"></div></div></div>
+        <div class="mini-card"><div class="dot"></div><div class="lines"><div class="line" style="width:55%"></div><div class="line" style="width:35%"></div></div></div>
+        <div class="mini-card"><div class="dot"></div><div class="lines"><div class="line" style="width:40%"></div><div class="line" style="width:28%"></div></div></div>
+      </div>
+      <div class="content-area">
+        <div class="table-row"><div class="cell" style="width:40px"></div><div class="cell" style="flex:1"></div><div class="cell" style="width:30px"></div><div class="badge green"></div></div>
+        <div class="table-row"><div class="cell" style="width:40px"></div><div class="cell" style="flex:1"></div><div class="cell" style="width:30px"></div><div class="badge blue"></div></div>
+        <div class="table-row"><div class="cell" style="width:40px"></div><div class="cell" style="flex:1"></div><div class="cell" style="width:30px"></div><div class="badge orange"></div></div>
+        <div class="table-row"><div class="cell" style="width:40px"></div><div class="cell" style="flex:1"></div><div class="cell" style="width:30px"></div><div class="badge green"></div></div>
+        <div class="table-row"><div class="cell" style="width:40px"></div><div class="cell" style="flex:1"></div><div class="cell" style="width:30px"></div><div class="badge red"></div></div>
+      </div>
+    </div>
+    <div class="theme-info">
+      <div class="theme-name">🔧 工业黑橙</div>
+      <div class="theme-desc">暗色侧栏 + 亮橙强调色 + 深灰内容区，硬核工业风，完美契合重型设备行业调性。</div>
+      <div class="theme-tags"><span class="theme-tag">硬核</span><span class="theme-tag">工业风</span><span class="theme-tag">暗色</span></div>
+    </div>
+  </div>
+
+  <!-- Theme 3: 清新翠绿 -->
+  <div class="theme-card t3" onclick="selectTheme(3)">
+    <div class="preview">
+      <div class="sidebar"></div>
+      <div class="logo-dot"></div>
+      <div class="nav-item" style="top:64px"></div>
+      <div class="nav-item active" style="top:84px"></div>
+      <div class="nav-item" style="top:104px"></div>
+      <div class="nav-item" style="top:124px"></div>
+      <div class="nav-item" style="top:144px"></div>
+      <div class="header-bar"></div>
+      <div class="cards">
+        <div class="mini-card"><div class="dot"></div><div class="lines"><div class="line" style="width:50%"></div><div class="line" style="width:30%"></div></div></div>
+        <div class="mini-card"><div class="dot"></div><div class="lines"><div class="line" style="width:45%"></div><div class="line" style="width:25%"></div></div></div>
+        <div class="mini-card"><div class="dot"></div><div class="lines"><div class="line" style="width:55%"></div><div class="line" style="width:35%"></div></div></div>
+        <div class="mini-card"><div class="dot"></div><div class="lines"><div class="line" style="width:40%"></div><div class="line" style="width:28%"></div></div></div>
+      </div>
+      <div class="content-area">
+        <div class="table-row"><div class="cell" style="width:40px"></div><div class="cell" style="flex:1"></div><div class="cell" style="width:30px"></div><div class="badge green"></div></div>
+        <div class="table-row"><div class="cell" style="width:40px"></div><div class="cell" style="flex:1"></div><div class="cell" style="width:30px"></div><div class="badge blue"></div></div>
+        <div class="table-row"><div class="cell" style="width:40px"></div><div class="cell" style="flex:1"></div><div class="cell" style="width:30px"></div><div class="badge orange"></div></div>
+        <div class="table-row"><div class="cell" style="width:40px"></div><div class="cell" style="flex:1"></div><div class="cell" style="width:30px"></div><div class="badge green"></div></div>
+        <div class="table-row"><div class="cell" style="width:40px"></div><div class="cell" style="flex:1"></div><div class="cell" style="width:30px"></div><div class="badge red"></div></div>
+      </div>
+    </div>
+    <div class="theme-info">
+      <div class="theme-name">🌿 清新翠绿</div>
+      <div class="theme-desc">绿色侧栏 + 白色卡片 + 浅绿页面底色，清新自然，给人可靠、安全、环保的正面感受。</div>
+      <div class="theme-tags"><span class="theme-tag">清新</span><span class="theme-tag">安全</span><span class="theme-tag">自然</span></div>
+    </div>
+  </div>
+
+  <!-- Theme 4: 紫罗兰 -->
+  <div class="theme-card t4" onclick="selectTheme(4)">
+    <div class="preview">
+      <div class="sidebar"></div>
+      <div class="logo-dot"></div>
+      <div class="nav-item" style="top:64px"></div>
+      <div class="nav-item active" style="top:84px"></div>
+      <div class="nav-item" style="top:104px"></div>
+      <div class="nav-item" style="top:124px"></div>
+      <div class="nav-item" style="top:144px"></div>
+      <div class="header-bar"></div>
+      <div class="cards">
+        <div class="mini-card"><div class="dot"></div><div class="lines"><div class="line" style="width:50%"></div><div class="line" style="width:30%"></div></div></div>
+        <div class="mini-card"><div class="dot"></div><div class="lines"><div class="line" style="width:45%"></div><div class="line" style="width:25%"></div></div></div>
+        <div class="mini-card"><div class="dot"></div><div class="lines"><div class="line" style="width:55%"></div><div class="line" style="width:35%"></div></div></div>
+        <div class="mini-card"><div class="dot"></div><div class="lines"><div class="line" style="width:40%"></div><div class="line" style="width:28%"></div></div></div>
+      </div>
+      <div class="content-area">
+        <div class="table-row"><div class="cell" style="width:40px"></div><div class="cell" style="flex:1"></div><div class="cell" style="width:30px"></div><div class="badge green"></div></div>
+        <div class="table-row"><div class="cell" style="width:40px"></div><div class="cell" style="flex:1"></div><div class="cell" style="width:30px"></div><div class="badge blue"></div></div>
+        <div class="table-row"><div class="cell" style="width:40px"></div><div class="cell" style="flex:1"></div><div class="cell" style="width:30px"></div><div class="badge orange"></div></div>
+        <div class="table-row"><div class="cell" style="width:40px"></div><div class="cell" style="flex:1"></div><div class="cell" style="width:30px"></div><div class="badge green"></div></div>
+        <div class="table-row"><div class="cell" style="width:40px"></div><div class="cell" style="flex:1"></div><div class="cell" style="width:30px"></div><div class="badge red"></div></div>
+      </div>
+    </div>
+    <div class="theme-info">
+      <div class="theme-name">💜 紫罗兰</div>
+      <div class="theme-desc">紫色侧栏 + 白卡片 + 浅紫页面底色，现代感与高级感兼具，在同类系统中脱颖而出。</div>
+      <div class="theme-tags"><span class="theme-tag">高级</span><span class="theme-tag">现代</span><span class="theme-tag">独特</span></div>
+    </div>
+  </div>
+
+</div>
+
+<div class="footer">点击卡片选中，告诉我编号即可应用 · 主题通过修改 theme.css 实现</div>
+
+<script>
+function selectTheme(n){
+  document.querySelectorAll('.theme-card').forEach(c=>c.classList.remove('selected'));
+  document.querySelector('.t'+n).classList.add('selected');
+  // Also send message via postMessage or just log
+  console.log('Theme selected:', n);
+}
+</script>
+
+</body>
+</html>

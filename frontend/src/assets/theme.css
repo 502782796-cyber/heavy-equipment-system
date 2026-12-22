@@ -1,0 +1,240 @@
+/* 東昇项目运营管理系统 - 专业深蓝科技主题 */
+:root {
+  --color-sidebar-bg: #0A1628;
+  --color-sidebar-sub: #0F2347;
+  --color-primary: #1677FF;
+  --color-accent: #00D4FF;
+  --color-page-bg: #F0F4FA;
+  --color-card-bg: #FFFFFF;
+  --color-text-primary: #0A1628;
+  --color-text-secondary: #5A6A85;
+  --color-text-menu: #8BA3C7;
+  --color-border: #E2EAF4;
+
+  /* 状态颜色 */
+  --color-success: #22C55E;
+  --color-warning: #F59E0B;
+  --color-danger: #EF4444;
+  --color-info: #1677FF;
+
+  /* 阴影 */
+  --shadow-card: 0 2px 12px rgba(10, 22, 40, 0.08);
+  --shadow-header: 0 2px 8px rgba(10, 22, 40, 0.08);
+  --shadow-sidebar: 4px 0 16px rgba(10, 22, 40, 0.3);
+}
+
+/* 覆盖 Element Plus 主色 */
+:root {
+  --el-color-primary: #1677FF;
+  --el-color-primary-light-3: #4096FF;
+  --el-color-primary-light-5: #69B0FF;
+  --el-color-primary-light-7: #91CAFF;
+  --el-color-primary-light-8: #BAE0FF;
+  --el-color-primary-light-9: #E6F4FF;
+  --el-color-primary-dark-2: #0958D9;
+}
+
+/* 全局滚动条美化 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #F0F4FA;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb {
+  background: #C5D4E8;
+  border-radius: 3px;
+  transition: background 0.2s;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #8BA3C7;
+}
+
+/* 侧边栏内滚动条 */
+.aside ::-webkit-scrollbar-track {
+  background: #0A1628;
+}
+.aside ::-webkit-scrollbar-thumb {
+  background: #1D3461;
+}
+
+/* ================= 筛选/工具栏：多语言（印尼语等）自适应 ================= */
+/* 目标：标签不与输入框错行、输入框可伸缩、查询/重置等按钮始终留在同一行 */
+
+/* 1. 筛选容器统一为弹性换行布局 */
+:is(.toolbar, .filter-card, .dc-filter-card, .perm-toolbar) .el-form--inline,
+.filter-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 12px;
+}
+
+/* 2. 每个筛选项以 160px 为基准，在 120~240px 之间伸缩 */
+:is(.toolbar, .filter-card, .dc-filter-card, .perm-toolbar) .el-form--inline .el-form-item,
+.filter-form .el-form-item {
+  flex: 1 1 160px;
+  min-width: 120px;
+  max-width: 240px;
+  margin-right: 0;
+}
+
+/* 3. 标签文字不换行（印尼语标签明显更长） */
+:is(.toolbar, .filter-card, .dc-filter-card, .perm-toolbar) .el-form--inline .el-form-item__label,
+.filter-form .el-form-item__label {
+  white-space: nowrap;
+}
+
+/* 4. 输入框/下拉/日期宽度跟随表单项，覆盖模板里的固定 px 宽度 */
+:is(.toolbar, .filter-card, .dc-filter-card, .perm-toolbar) .el-form--inline .el-form-item .el-input,
+:is(.toolbar, .filter-card, .dc-filter-card, .perm-toolbar) .el-form--inline .el-form-item .el-select,
+:is(.toolbar, .filter-card, .dc-filter-card, .perm-toolbar) .el-form--inline .el-form-item .el-date-editor {
+  width: 100% !important;
+}
+
+.filter-form .el-form-item .el-input,
+.filter-form .el-form-item .el-select,
+.filter-form .el-form-item .el-date-editor {
+  width: 100% !important;
+}
+
+/* 5. 内容区兜底最小宽度，保证输入框不会被长标签压得无法使用 */
+:is(.toolbar, .filter-card, .dc-filter-card, .perm-toolbar) .el-form--inline .el-form-item__content,
+.filter-form .el-form-item__content {
+  min-width: 100px;
+}
+
+/* 6. 含按钮的项不参与伸缩，按钮文字与按钮组都不换行 */
+:is(.toolbar, .filter-card, .dc-filter-card, .perm-toolbar) .el-form--inline .el-form-item:has(.el-button),
+.filter-form .el-form-item:has(.el-button) {
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: none;
+}
+
+:is(.toolbar, .filter-card, .dc-filter-card, .perm-toolbar) .el-form--inline .el-form-item:has(.el-button) .el-form-item__content,
+.filter-form .el-form-item:has(.el-button) .el-form-item__content {
+  flex-wrap: nowrap;
+}
+
+:is(.toolbar, .filter-card, .dc-filter-card, .perm-toolbar) .el-form--inline .el-button,
+.filter-form .el-button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 7. 日期区间选择器内容较长（三语占位符 + 分隔符 + 图标），固定 Element 默认宽度且不参与弹性缩放 */
+:is(.toolbar, .filter-card, .dc-filter-card, .perm-toolbar) .el-form--inline .el-form-item:has(.el-date-editor--daterange),
+.filter-form .el-form-item:has(.el-date-editor--daterange) {
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: none;
+}
+
+:is(.toolbar, .filter-card, .dc-filter-card, .perm-toolbar) .el-form--inline .el-form-item:has(.el-date-editor--daterange) .el-date-editor,
+.filter-form .el-form-item:has(.el-date-editor--daterange) .el-date-editor {
+  width: 350px !important;
+}
+
+/* 8. 年月区间选择器（设备还款起止年月）：内容比日期区间短，同样固定宽度不参与弹性缩放 */
+:is(.toolbar, .filter-card, .dc-filter-card, .perm-toolbar) .el-form--inline .el-form-item:has(.el-date-editor--monthrange),
+.filter-form .el-form-item:has(.el-date-editor--monthrange) {
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: none;
+}
+
+:is(.toolbar, .filter-card, .dc-filter-card, .perm-toolbar) .el-form--inline .el-form-item:has(.el-date-editor--monthrange) .el-date-editor,
+.filter-form .el-form-item:has(.el-date-editor--monthrange) .el-date-editor {
+  width: 260px !important;
+}
+
+/* 业务表格共用设备档案的网格和行距，弹窗挂载到 body 后同样生效。 */
+:root {
+  --table-grid-color: #c4d3e5;
+}
+
+.el-table.el-table--border {
+  --el-table-border-color: var(--table-grid-color);
+}
+
+.el-table .el-table__cell {
+  padding: 4px 0;
+  vertical-align: middle;
+  text-align: center;
+}
+
+.el-table .el-table__cell > .cell {
+  line-height: 20px;
+  text-align: center;
+}
+
+.el-table .progress-col > .cell {
+  padding-inline: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 合同、入库、出库的明细编辑表保留各自的列宽与输入控件。 */
+.items-editor {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--table-grid-color);
+  border-radius: 8px;
+  background: #fafbfc;
+}
+.items-editor :is(.items-header, .items-row) {
+  display: flex;
+  border: 1px solid var(--table-grid-color);
+  background: white;
+}
+.items-editor .items-header {
+  background: #f5f8ff;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+.items-editor .items-row { border-top: none; }
+.items-editor .items-row:nth-child(odd) { background: #fafafa; }
+.items-editor .items-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 4px;
+  text-align: center;
+}
+.items-editor .items-col + .items-col { border-left: 1px solid var(--table-grid-color); }
+.items-editor .items-header .items-col,
+.items-editor .col-op {
+  flex-direction: row;
+  align-items: center;
+}
+.items-editor .col-op { flex: 0 0 80px; gap: 6px; }
+.items-editor .col-op .el-button + .el-button { margin-left: 0; }
+
+/* 弹窗内的键值详情表 */
+.el-descriptions .el-descriptions__table.is-bordered {
+  --el-descriptions-table-border: 1px solid var(--table-grid-color);
+  --el-descriptions-item-bordered-label-background: #f5f8ff;
+}
+.el-descriptions .el-descriptions__table.is-bordered .el-descriptions__cell {
+  padding: 4px 8px;
+  line-height: 20px;
+  text-align: center;
+}
+.el-descriptions .el-descriptions__table.is-bordered .el-descriptions__cell.progress-detail {
+  position: relative;
+  padding: 0;
+  min-width: 64px;
+}
+.progress-detail > span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+:is(.depr-rules-table, .dc-rules-table) tr:nth-child(odd) td {
+  background: #fafafa;
+}

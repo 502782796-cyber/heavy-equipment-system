@@ -1,0 +1,4 @@
+-- 2026-09-21 费用报销:去掉「币种」选择字段(仅 FLOW_EXPENSE,付款单等其他流程不动)
+UPDATE approval_flows
+SET form_schema = '[{"type":"date","field":"expense_date","label":"报销日期","required":true},{"type":"select","field":"expense_category","label":"支出类别","options":["材料支出","人员支出","其他支出","设备车辆成本"],"required":true},{"type":"select","field":"expense_type","label":"费用类型","options":["配件工机具","油品采购","物流费","工资&补贴","膳食津贴","员工保险","差旅交通费","房租水电费","签证费","备用金/招待费","办公用品","其他费用","税费","设备租赁/维修保养"],"required":true},{"type":"number","field":"amount","label":"报销金额 (Rp)","required":true},{"type":"select_project","field":"project_id","label":"所属项目","required":true},{"type":"textarea","field":"description","label":"费用说明","required":true},{"type":"upload","field":"attachments","label":"附件凭证","required":false}]'
+WHERE flow_code = 'FLOW_EXPENSE';
