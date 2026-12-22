@@ -1,0 +1,43 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.pfx
+*.p12
+*.crt
+.npmrc
+# Builds and runtime data
+node_modules/
+dist/
+build/
+coverage/
+.cache/
+.vite/
+*.tsbuildinfo
+*.timestamp-*.mjs
+.release-*/
+*.log
+logs/
+*.pid
+uploads/
+backups/
+backup*.sql
+*.sql.gz
+*.bak
+*.tar.gz
+*.zip
+sql/equipment_data_import.sql
+sql/equipment_import_from_xlsx.sql
+# Local test artifacts
+tests/.shots/
+tests/.downloads*/
+tests/TEST_REPORT*
+tests/*测试报告*
+# Editor and machine state
+.qoder/
+.idea/
+.vscode/
+.DS_Store
+__pycache__/
