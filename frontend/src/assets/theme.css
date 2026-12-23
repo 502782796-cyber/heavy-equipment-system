@@ -238,3 +238,109 @@
 :is(.depr-rules-table, .dc-rules-table) tr:nth-child(odd) td {
   background: #fafafa;
 }
+
+/* Table pages share the workspace between filters, rows and pagination. */
+.el-main.main:not(.immersive):has(.adaptive-table) {
+  --list-gap: clamp(6px, 1vh, 12px);
+  padding: var(--list-gap) 12px;
+}
+.el-main.main :is(.equipment-page, .income-page, .cost-page, .contracts-page, .inventory-page, .customer-page):has(.adaptive-table) {
+  padding: 0;
+  min-height: 0;
+}
+.el-main.main .repayment-page { margin: 0; padding: 0; height: 100%; }
+.el-main.main :is(.table-card, .filter-card, .el-card:has(> .el-card__body > .adaptive-table)) > .el-card__body {
+  padding: var(--list-gap) 12px;
+}
+.el-main.main:has(.adaptive-table) :is(.filter-card, .toolbar, .kpi-row, .stat-row, .stat-cards) {
+  margin-bottom: var(--list-gap);
+}
+.el-main.main:has(.adaptive-table) :is(.pagination-container, .pager) {
+  margin-top: var(--list-gap);
+}
+.el-main.main .filter-card :is(.filter-form, .el-form--inline) { gap: 5px 10px; }
+.el-main.main :is(.toolbar, .filter-card) .el-form--inline .el-form-item { margin-bottom: 0; }
+
+.el-table.adaptive-table { font-size: var(--fit-font, 14px); }
+.el-table.adaptive-table .el-table__cell > .cell {
+  padding-inline: var(--fit-pad, 5px) !important;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.el-table.adaptive-table .el-table__cell .el-link { font-size: inherit; }
+.el-table.adaptive-table .el-table__cell .el-button.is-link {
+  padding: 0;
+  font-size: 12px;
+  min-height: 0;
+}
+.el-table.adaptive-table .el-table__cell .el-button + .el-button { margin-left: 6px; }
+.el-table.adaptive-table .el-table__cell .action-cell { flex-wrap: nowrap; gap: 6px; }
+.el-table.adaptive-table .action-cell .el-button + .el-button { margin-left: 0; }
+.el-table.adaptive-table[data-fit-rows] .el-table__body td.el-table__cell:not(.el-table__expanded-cell) {
+  padding: 0 !important;
+  height: var(--fit-row);
+}
+.el-table.adaptive-table[data-fit-rows] .el-table__body td.el-table__cell > .cell {
+  line-height: min(20px, var(--fit-row) - 2px);
+}
+.el-table.adaptive-table[data-fit-rows] .el-table__cell :is(.el-button, .el-tag, .el-switch, .el-rate, .el-checkbox) {
+  max-height: calc(var(--fit-row) - 2px);
+  vertical-align: middle;
+}
+@media (max-height: 820px) {
+  .el-main.main .filter-card .el-form-item__label { margin-bottom: 0; line-height: 32px; }
+  .el-main.main:has(.adaptive-table) .el-pagination { --el-pagination-button-height: 26px; }
+}
+.el-table.adaptive-table[data-fit-rows] .el-table__cell :is(.time-cell, .status-cell) {
+  flex-direction: row;
+  justify-content: center;
+  gap: 4px;
+}
+.el-table.adaptive-table[data-fit-rows] .el-table__cell :is(.amount-text, .payment-text, .total-price, .total-text) {
+  font-size: inherit;
+}
+.el-table.adaptive-table[data-fit-rows] .el-table__cell .el-rate {
+  --el-rate-icon-size: 13px;
+  --el-rate-icon-margin: 2px;
+}
+.el-table.adaptive-table[data-fit-rows] .el-table__cell .el-tag { padding-inline: 4px; }
+.el-table.adaptive-table[data-fit-rows] .el-table__cell .el-rate__icon { margin-right: 1px; }
+.el-main.main .report .pay-cell {
+  margin: 0 calc(-1 * var(--fit-pad));
+  padding: 0 var(--fit-pad);
+  line-height: calc(var(--fit-row, 24px) - 1px);
+}
+
+/* Leave room for browser chrome on short laptop displays. */
+@media (max-height: 699px) {
+  .el-main.main:not(.immersive):has(.adaptive-table) { --list-gap: 4px; }
+  .el-main.main .approval-tabs { min-height: 0; }
+  .el-main.main :is(.project, .logs, .usage) { padding-block: 0; }
+  .el-main.main :is(.kpi-card, .logs .stat-card, .activity-card) > .el-card__body { padding-block: 3px; }
+  .el-main.main :is(.user-activity, .customer-page) { gap: 4px; }
+  .el-main.main .activity-card > .el-card__header { padding-block: 3px; }
+  .el-main.main :is(.user-activity, .repayment-page) .stat-card { padding-block: 3px; }
+  .el-main.main .user-activity .stat-icon { width: 26px; height: 26px; }
+  .el-main.main :is(.inventory-page, .logs) .stat-item,
+  .el-main.main .user-activity .stat-card > div {
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    padding-block: 2px;
+  }
+  .el-main.main .customer-page .kpi-row { margin: 0; }
+  .el-main.main .inventory-page .list-summary { margin-bottom: 4px; }
+  .el-main.main .adaptive-table th.el-table__cell { padding-block: 1px; }
+  .el-main.main .report .summary-card { padding-block: 2px; }
+  .el-main.main .report .metric-tabs .el-tabs__header { margin-bottom: 2px; }
+  .el-main.main .scheduled-tasks .table-card { margin-bottom: 3px; }
+  .el-main.main .scheduled-tasks .table-card > .el-card__body { padding-block: 2px; }
+}
+.el-table.adaptive-table[data-fit-rows] .el-table__expand-icon {
+  height: min(20px, var(--fit-row) - 1px);
+  line-height: min(20px, var(--fit-row) - 1px);
+}
+.el-dialog:has(.adaptive-table) { max-width: calc(100vw - 32px); }
+:is(.depr-rules-table, .dc-rules-table) { table-layout: fixed; overflow-wrap: anywhere; }

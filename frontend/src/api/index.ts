@@ -145,6 +145,7 @@ export const taskFlowApi = {
   create: (data: any) => api.post('/task-flows', data),
   // 当前处理人转派给其他人
   transfer: (id: number, data: any) => api.post(`/task-flows/${id}/transfer`, data),
+  confirmCost: (id: number, edits: object[]) => api.post(`/task-flows/${id}/confirm-cost`, { edits }),
   // 当前处理人结束任务
   finish: (id: number, data?: any) => api.post(`/task-flows/${id}/finish`, data || {})
 }

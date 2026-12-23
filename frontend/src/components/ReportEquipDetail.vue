@@ -2,7 +2,7 @@
   <div v-if="row && row.project_id != null" class="equip-detail-wrap">
     <div v-loading="detail?.loading" class="equip-detail-inner">
       <div class="equip-detail-title">{{ $t('设备明细') }} · {{ row.project_name }} · {{ year }}</div>
-      <el-table stripe
+      <AdaptiveTable stripe
         v-if="detail?.rows?.length"
         :data="detail.rows"
         size="small"
@@ -38,13 +38,14 @@
             <span :class="(Number(r.profit) || 0) >= 0 ? 'profit-text' : 'loss-text'">{{ fmt(r.profit) }}</span>
           </template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
       <div v-else-if="!detail?.loading" class="equip-empty">{{ $t('暂无设备明细数据') }}</div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import AdaptiveTable from './AdaptiveTable.vue'
 import { useI18n } from 'vue-i18n'
 import { dictText } from '../utils/dictText'
 

@@ -22,7 +22,7 @@
                 </table>
                 <p class="dc-rules-note">{{ $t('第 6 年之后固定按最后一年的分母（72）继续计算。例：原价 Rp 600,000 的起重机，第 1 年月折旧 = 600,000 × 1/30 = Rp 20,000。') }}</p>
                 <p><b>{{ $t('3. 当前折旧价') }}</b> {{ $t('= 原价 ×（1 − 累计折旧率），最低不低于原价的 5%（到达底线后每月折旧成本仍继续计算）。') }}</p>
-                <p><b>{{ $t('4. 成本归属') }}</b>{{ $t('：按日历上每天的项目归属天数，将当月折旧额分摊到各项目；点击「生成折旧成本归属」后写入支出明细。') }}</p>
+                <p><b>{{ $t('4. 成本归属') }}</b>{{ $t('按日历分摊折旧，提交 admin 确认或满 72 小时后入账。') }}</p>
               </div>
             </el-popover>
           </div>
@@ -122,7 +122,7 @@
       <!-- 月度归属统计 -->
       <div class="dc-month-summary" v-if="calendarData.monthlyDepreciation > 0 && calendarData.daysPerProject?.length">
         <div class="dc-month-summary-title">{{ $t('月度折旧成本归属') }}</div>
-        <el-table stripe :data="calendarData.daysPerProject" size="small" border>
+        <AdaptiveTable stripe :data="calendarData.daysPerProject" size="small" border>
           <el-table-column prop="projectName" :label="$t('项目')" min-width="180">
             <template #default="{ row }">
               <span class="dc-legend-dot" :style="{ background: projectColor(row.projectName), marginRight: '6px' }"></span>
@@ -133,7 +133,7 @@
           <el-table-column prop="cost" :label="$t('折旧成本')" width="180" align="right">
             <template #default="{ row }"><span class="dc-money">Rp {{ formatNumFull(row.cost) }}</span></template>
           </el-table-column>
-        </el-table>
+        </AdaptiveTable>
         <div class="dc-month-summary-total">
           {{ $t('月折旧总额：') }}<span class="dc-money">Rp {{ formatNum(calendarData.monthlyDepreciation) }}</span>
         </div>
@@ -159,7 +159,7 @@
           </div>
         </div>
       </template>
-      <el-table stripe :data="depreciationSummary.details" size="small" border show-summary :summary-method="getSummary">
+      <AdaptiveTable stripe :data="depreciationSummary.details" size="small" border show-summary :summary-method="getSummary">
         <el-table-column prop="equipmentName" :label="$t('设备')" min-width="180" show-overflow-tooltip />
         <el-table-column :label="$t('类型')" width="100" align="center">
           <template #default="{ row }">
@@ -187,12 +187,13 @@
             <span class="dc-formula">{{ row.formula }}</span>
           </template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
     </el-card>
   </div>
 </template>
 
 <script setup lang="ts">
+import AdaptiveTable from '../components/AdaptiveTable.vue'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { ref, computed, onMounted } from 'vue'
@@ -436,7 +437,7 @@ async function saveCalendarData(projectIds: any[]) {
 
 async function handleDepreciationAllocate() {
   try {
-    await ElMessageBox.confirm(t('确定要生成本月折旧成本归属吗？这将为所有设备按日历分配折旧成本到各项目。'), t('提示'), { type: 'warning' })
+    await ElMessageBox.confirm(t('提交本月折旧给 admin 确认？满 72 小时未确认将自动入账。'), t('提示'), { type: 'warning' })
 
     allocating.value = true
     const token = localStorage.getItem('token')
@@ -447,7 +448,7 @@ async function handleDepreciationAllocate() {
     )
 
     const data = res.data
-    ElMessage.success(`折旧成本归属生成完成，共 ${data.allocatedCount} 条记录`)
+    ElMessage.success(data.message)
 
     if (data.summary && data.summary.length > 0) {
       const summaryText = data.summary.map((s: any) => `${s.projectName}: Rp ${formatNumFull(s.totalAmount)}`).join('\n')

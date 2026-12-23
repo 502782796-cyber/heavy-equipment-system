@@ -1,3 +1,4 @@
+import { submitMonthlyCosts, validMonth, type CostLine } from '../services/monthlyCostReviews';
 import { Router } from 'express';
 import { query } from '../config/database';
 import { authenticate } from '../middleware/auth';
@@ -14,8 +15,8 @@ router.get('/personnel/:personnelId/calendar/:yearMonth', authenticate, async (r
     const monthNum = parseInt(month);
 
     const firstDay = `${year}-${month.padStart(2, '0')}-01`;
-    const lastDay = new Date(yearNum, monthNum, 0).toISOString().split('T')[0];
     const daysInMonth = new Date(yearNum, monthNum, 0).getDate();
+    const lastDay = `${yearMonth}-${daysInMonth}`;
 
     // 获取该人员的日志数据
     const logs = await query(`
@@ -267,7 +268,7 @@ async function getLeaveDeductMap(personnelId: number, firstDay: string, lastDay:
 }
 
 /**
- * 月底统计每个项目的人员费用总成本，自动添加到 cost_records
+ * 月底统计各项目人员费用，提交确认后再写入 cost_records
  * 支出类别：人员支出，费用类型：工资&补贴，cost_type：personnel_salary
  * 付款说明：{项目名} {M}月人员工资
  *
@@ -277,17 +278,14 @@ async function getLeaveDeductMap(personnelId: number, firstDay: string, lastDay:
  *   请假扣除 = 对已审批通过的请假，按日扣除 (月度总费用 / 当月总天数) × 工资扣除比例%
  *              （扣除计入当日归属项目；无日历数据时从默认归属项目中扣除）
  */
-export async function allocatePersonnelCost(yearMonth: string): Promise<{
-  allocatedCount: number;
-  summary: { projectId: number; projectName: string; totalAmount: number; personCount: number; details: string[] }[];
-}> {
+export async function allocatePersonnelCost(yearMonth: string) {
+  if (!validMonth(yearMonth)) throw new Error('结算月份不正确');
   const [year, month] = yearMonth.split('-');
   const yearNum = parseInt(year);
   const monthNum = parseInt(month);
   const daysInMonth = new Date(yearNum, monthNum, 0).getDate();
   const firstDay = `${year}-${month.padStart(2, '0')}-01`;
-  const lastDay = new Date(yearNum, monthNum, 0).toISOString().split('T')[0];
-  const costDateStr = `${year}-${month}-01`;
+  const lastDay = `${yearMonth}-${daysInMonth}`;
 
   // 获取所有在职人员
   const allPersonnel: any = await query(`
@@ -297,13 +295,9 @@ export async function allocatePersonnelCost(yearMonth: string): Promise<{
     WHERE status = 1
   `);
 
-  // 按项目汇总
-  const projectCostMap = new Map<number, {
-    projectName: string;
-    amount: number;
-    personCount: number;
-    details: string[];
-  }>();
+  // 待办保留员工 × 项目，确认时才汇总项目支出。
+  const lines: CostLine[] = [];
+  const platform: any = await query("SELECT id, project_name FROM projects WHERE project_name LIKE '%平台支出%' LIMIT 1");
 
   for (const person of allPersonnel) {
     const monthlyTotal =
@@ -327,176 +321,59 @@ export async function allocatePersonnelCost(yearMonth: string): Promise<{
       ORDER BY log_date
     `, [person.id, firstDay, lastDay]);
 
-    const totalCalendarDays = calendarRows.length;
-
-    if (totalCalendarDays > 0) {
-      // 有日历数据，按日历天数分配，并扣除当日请假对应比例工资
-      const projAgg = new Map<number, { projectName: string; days: number; deduct: number }>();
-      let personDeductTotal = 0;
-
+    const projects = new Map<number, { name: string; days: number; deductionDays: number }>();
+    const add = (id: number, name: string, days: number, deductionDays: number) => {
+      const row = projects.get(id) || { name: name || '未知项目', days: 0, deductionDays: 0 };
+      row.days += days;
+      row.deductionDays += deductionDays;
+      projects.set(id, row);
+    };
+    const totalLeave = [...leaveDeductMap.values()].reduce((sum, pct) => sum + pct / 100, 0);
+    if (calendarRows.length) {
+      let assignedLeave = 0;
       for (const row of calendarRows) {
         if (!row.project_id) continue;
-        const pct = leaveDeductMap.get(row.log_date) || 0;
-        const deduct = dailyRate * (pct / 100);
-        personDeductTotal += deduct;
-        if (!projAgg.has(row.project_id)) {
-          projAgg.set(row.project_id, { projectName: row.project_name, days: 0, deduct: 0 });
-        }
-        const agg = projAgg.get(row.project_id)!;
-        agg.days += 1;
-        agg.deduct += deduct;
+        const leave = (leaveDeductMap.get(row.log_date) || 0) / 100;
+        add(row.project_id, row.project_name, 1, leave);
+        assignedLeave += leave;
       }
-
-      for (const [projectId, agg] of projAgg.entries()) {
-        const cost = Math.round((dailyRate * agg.days - agg.deduct) * 100) / 100;
-        if (!projectCostMap.has(projectId)) {
-          projectCostMap.set(projectId, {
-            projectName: agg.projectName,
-            amount: 0,
-            personCount: 0,
-            details: []
-          });
-        }
-        const proj = projectCostMap.get(projectId)!;
-        proj.amount += cost;
-        proj.personCount++;
-        proj.details.push(
-          agg.deduct > 0
-            ? `${person.name}(${person.employee_id}): ${agg.days}天 × Rp ${monthlyTotal} = Rp ${(dailyRate * agg.days).toFixed(2)} - 请假扣款 Rp ${agg.deduct.toFixed(2)} = Rp ${cost.toFixed(2)}`
-            : `${person.name}(${person.employee_id}): ${agg.days}天 × Rp ${monthlyTotal} = Rp ${cost}`
-        );
-      }
-
-      // 请假当日无项目归属（无日历行）的扣除：记入平台支出，避免漏扣
-      const totalDeduct = Array.from(leaveDeductMap.values()).reduce((s, pct) => s + dailyRate * (pct / 100), 0);
-      const unallocatedDeduct = totalDeduct - personDeductTotal;
-      if (unallocatedDeduct > 0.005) {
-        const platformProj: any = await query(
-          "SELECT id, project_name FROM projects WHERE project_name LIKE '%平台支出%' LIMIT 1"
-        );
-        const pid = platformProj.length > 0 ? platformProj[0].id : null;
-        if (pid) {
-          if (!projectCostMap.has(pid)) {
-            projectCostMap.set(pid, { projectName: platformProj[0].project_name, amount: 0, personCount: 0, details: [] });
-          }
-          const proj = projectCostMap.get(pid)!;
-          proj.amount -= unallocatedDeduct;
-          proj.details.push(`${person.name}(${person.employee_id}): 请假扣款(无日历归属) -Rp ${unallocatedDeduct.toFixed(2)}`);
-        }
+      // 没有归属日历的请假扣款仍冲减平台支出。
+      if (platform.length && (totalLeave - assignedLeave) * dailyRate > 0.005) {
+        add(platform[0].id, platform[0].project_name, 0, totalLeave - assignedLeave);
       }
     } else {
-      // 无日历数据，按人员所属项目归属；同时扣除当月已批准请假工资
-      let leaveDeductTotal = 0;
-      for (const pct of leaveDeductMap.values()) {
-        leaveDeductTotal += dailyRate * (pct / 100);
-      }
+      // 无日历时按所属项目（或平台）整月归属。
+      const id = person.project_id || platform[0]?.id;
+      if (!id) continue;
+      const names: any = person.project_id
+        ? await query('SELECT project_name FROM projects WHERE id = ?', [id])
+        : platform;
+      add(id, names[0]?.project_name, daysInMonth, totalLeave);
+    }
 
-      let targetProjectId = person.project_id;
-      let targetProjectName = '';
-
-      if (targetProjectId) {
-        const proj: any = await query('SELECT project_name FROM projects WHERE id = ? LIMIT 1', [targetProjectId]);
-        if (proj.length > 0) targetProjectName = proj[0].project_name;
-      } else {
-        // 无项目 → 平台支出
-        const platformProj: any = await query(
-          "SELECT id, project_name FROM projects WHERE project_name LIKE '%平台支出%' LIMIT 1"
-        );
-        if (platformProj.length > 0) {
-          targetProjectId = platformProj[0].id;
-          targetProjectName = platformProj[0].project_name;
-        }
-      }
-
-      if (targetProjectId) {
-        if (!projectCostMap.has(targetProjectId)) {
-          projectCostMap.set(targetProjectId, {
-            projectName: targetProjectName || '未知项目',
-            amount: 0,
-            personCount: 0,
-            details: []
-          });
-        }
-        const proj = projectCostMap.get(targetProjectId)!;
-        proj.amount += monthlyTotal - leaveDeductTotal;
-        proj.personCount++;
-        proj.details.push(
-          leaveDeductTotal > 0
-            ? `${person.name}(${person.employee_id}): 无日历数据, 全额 Rp ${monthlyTotal} - 请假扣款 Rp ${leaveDeductTotal.toFixed(2)}`
-            : `${person.name}(${person.employee_id}): 无日历数据, 全额 Rp ${monthlyTotal}`
-        );
-      }
+    for (const [projectId, project] of projects) {
+      const deduction = Math.round(dailyRate * project.deductionDays * 100) / 100;
+      const amount = Math.round(dailyRate * (project.days - project.deductionDays) * 100) / 100;
+      lines.push({
+        projectId, projectName: project.name, personnelId: person.id, employeeCode: person.employee_id,
+        employeeName: person.name, monthlySalary: Math.round(monthlyTotal * 100) / 100,
+        assignedDays: project.days, deduction, deductionDays: project.deductionDays, noCalendar: !calendarRows.length,
+        amount, details: [`${person.name}(${person.employee_id}): ${project.days}/${daysInMonth} 天，扣款 Rp ${deduction}，归属 Rp ${amount}`]
+      });
     }
   }
-
-  // 先删除当月已有的人员薪资记录（避免重复）
-  await query(
-    `DELETE FROM cost_records WHERE cost_type = 'personnel_salary' AND cost_date = ?`,
-    [costDateStr]
-  );
-
-  let allocatedCount = 0;
-  const monthLabel = `${monthNum}`;
-
-  for (const [projectId, data] of projectCostMap.entries()) {
-    const totalAmount = Math.round(data.amount * 100) / 100;
-    if (totalAmount <= 0) continue;
-
-    const costId = `SALARY-${yearMonth}-${projectId}`;
-    const description = `${data.projectName} ${monthLabel}月人员工资`;
-
-    // 检查是否已有当月该项目的薪资记录
-    const existing: any = await query(
-      `SELECT id, amount, payment_description FROM cost_records WHERE cost_id = ? AND status = 'active'`,
-      [costId]
-    );
-
-    if (existing.length > 0) {
-      await query(
-        'UPDATE cost_records SET amount = ?, payment_description = ? WHERE cost_id = ? AND status = \'active\'',
-        [totalAmount, description, costId]
-      );
-    } else {
-      await query(`
-        INSERT INTO cost_records (
-          cost_id, project_id, equipment_id, personnel_id, expense_category, expense_type,
-          cost_type, amount, payment_description, cost_date, payment_status, status, created_by
-        ) VALUES (?, ?, NULL, NULL, '人员支出', '工资&补贴', 'personnel_salary', ?, ?, ?, 'paid', 'active', 'system')
-      `, [
-        costId,
-        projectId,
-        totalAmount,
-        description,
-        costDateStr
-      ]);
-    }
-    allocatedCount++;
-  }
-
-  const summary = Array.from(projectCostMap.entries()).map(([projectId, data]) => ({
-    projectId,
-    projectName: data.projectName,
-    totalAmount: Math.round(data.amount * 100) / 100,
-    personCount: data.personCount,
-    details: data.details
-  }));
-
-  return { allocatedCount, summary };
+  return submitMonthlyCosts('personnel_salary', yearMonth, lines);
 }
 
 // 手动触发月底人员费用归属（管理员）
 router.post('/cost-allocate', authenticate, async (req, res) => {
   try {
     const { yearMonth } = req.body;
-    if (!yearMonth || !/^\d{4}-\d{2}$/.test(yearMonth)) {
+    if (!validMonth(yearMonth)) {
       return res.status(400).json({ error: 'yearMonth 格式不正确，应为 YYYY-MM' });
     }
     const result = await allocatePersonnelCost(yearMonth);
-    res.json({
-      message: `成功生成 ${result.allocatedCount} 条人员费用记录`,
-      allocatedCount: result.allocatedCount,
-      summary: result.summary
-    });
+    res.json({ message: result.message, yearMonth, taskId: result.taskId, allocatedCount: result.allocatedCount });
   } catch (error: any) {
     console.error('人员费用归属错误:', error.message);
     res.status(500).json({ error: '人员费用归属失败' });
@@ -530,18 +407,14 @@ router.post('/cost-allocate-auto', async (req, res) => {
 
     // 支持从 body 指定 yearMonth，否则使用当前月
     let yearMonth = req.body?.yearMonth;
-    if (!yearMonth || !/^\d{4}-\d{2}$/.test(yearMonth)) {
+    if (!yearMonth) {
       const now = new Date();
       yearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     }
 
+    if (!validMonth(yearMonth)) return res.status(400).json({ error: '结算月份不正确' });
     const result = await allocatePersonnelCost(yearMonth);
-    res.json({
-      message: `成功生成 ${result.allocatedCount} 条人员费用记录`,
-      yearMonth,
-      allocatedCount: result.allocatedCount,
-      summary: result.summary
-    });
+    res.json({ message: result.message, yearMonth, taskId: result.taskId, allocatedCount: result.allocatedCount });
   } catch (error: any) {
     console.error('自动人员费用归属错误:', error.message);
     res.status(500).json({ error: '自动人员费用归属失败' });

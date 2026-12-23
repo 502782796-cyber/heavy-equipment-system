@@ -96,7 +96,7 @@ async function start() {
     console.log('数据库连接成功');
     await initUserActivity();
     
-    app.listen(PORT, '0.0.0.0', () => {
+    app.listen(PORT, process.env.APP_HOST || '0.0.0.0', () => {
       console.log(`服务器启动在端口 ${PORT}`);
       console.log(`API 地址：http://localhost:${PORT}/api`);
     });

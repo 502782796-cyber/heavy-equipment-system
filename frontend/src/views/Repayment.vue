@@ -79,7 +79,7 @@
 
     <!-- 数据表格 -->
     <el-card class="table-card" shadow="hover">
-      <el-table
+      <AdaptiveTable
         :data="list"
         stripe
         v-loading="loading"
@@ -144,7 +144,7 @@
             <span v-else class="no-due">-</span>
           </template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
 
       <el-tooltip
         v-if="periodTip"
@@ -187,6 +187,7 @@
 </template>
 
 <script setup lang="ts">
+import AdaptiveTable from '../components/AdaptiveTable.vue'
 import { progressCellStyle, type TableCellContext } from '../utils/table'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()

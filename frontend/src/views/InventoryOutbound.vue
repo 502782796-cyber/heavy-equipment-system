@@ -45,7 +45,7 @@
         <span>{{ $t('筛选结果合计出库成本') }}：<b class="amount-text">Rp {{ formatMoney(summaryAmount) }}</b></span>
       </div>
 
-      <el-table border
+      <AdaptiveTable border
         :data="list"
         stripe
         v-loading="loading"
@@ -56,7 +56,7 @@
         <el-table-column type="expand">
           <template #default="{ row }">
             <div class="items-expand">
-              <el-table stripe :data="row.items || []" size="small" border>
+              <AdaptiveTable stripe :data="row.items || []" size="small" border>
                 <el-table-column prop="material_no" :label="$t('物料编号')" width="110" show-overflow-tooltip />
                 <el-table-column prop="material_name" :label="$t('物料名称')" min-width="130" show-overflow-tooltip />
                 <el-table-column prop="spec" :label="$t('规格型号')" min-width="100" show-overflow-tooltip>
@@ -71,7 +71,7 @@
                 <el-table-column prop="amount" :label="$t('小计 (Rp)')" width="118" align="right" show-overflow-tooltip>
                   <template #default="scope">Rp {{ formatMoney(scope.row.amount) }}</template>
                 </el-table-column>
-              </el-table>
+              </AdaptiveTable>
             </div>
           </template>
         </el-table-column>
@@ -132,7 +132,7 @@
             </el-button>
           </template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
 
       <div class="pagination-container" v-if="total > 0">
         <el-pagination
@@ -337,7 +337,7 @@
         <div class="detail-items-bar">
           <span class="detail-items-title">{{ $t('出库明细') }}</span>
         </div>
-        <el-table stripe :data="detailData.items || []" size="small" border class="detail-items-table">
+        <AdaptiveTable stripe :data="detailData.items || []" size="small" border class="detail-items-table">
           <el-table-column prop="material_no" :label="$t('物料编号')" width="110" show-overflow-tooltip />
           <el-table-column prop="material_name" :label="$t('物料名称')" min-width="130" show-overflow-tooltip />
           <el-table-column prop="spec" :label="$t('规格型号')" min-width="100" show-overflow-tooltip>
@@ -352,7 +352,7 @@
           <el-table-column prop="amount" :label="$t('小计 (Rp)')" width="118" align="right" show-overflow-tooltip>
             <template #default="scope">Rp {{ formatMoney(scope.row.amount) }}</template>
           </el-table-column>
-        </el-table>
+        </AdaptiveTable>
         <div class="detail-items-footer">
           <el-button type="primary" size="small" :icon="Download" :loading="exporting" @click="handleExportDetail">{{ $t('导出 Excel') }}</el-button>
         </div>
@@ -373,6 +373,7 @@
 </template>
 
 <script setup lang="ts">
+import AdaptiveTable from '../components/AdaptiveTable.vue'
 import { useI18n } from 'vue-i18n'
 const { t, locale } = useI18n()
 import { ref, computed, onMounted } from 'vue'

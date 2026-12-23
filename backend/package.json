@@ -1,6 +1,6 @@
 {
   "name": "heavy-equipment-backend",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "重型设备管理系统后端 API",
   "main": "dist/server.js",
   "scripts": {

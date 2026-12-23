@@ -1,3 +1,4 @@
+import { submitMonthlyCosts, validMonth } from '../services/monthlyCostReviews';
 import { Router } from 'express';
 import { query } from '../config/database';
 import { authenticate, authorize } from '../middleware/auth';
@@ -11,13 +12,24 @@ const router = Router();
  * 第1、2、5、6个月 → 归属到上个项目（通过belonging_area查找）
  * 其他月份 → 归属到平台支出
  */
-interface DepBucket { projectId: number; projectName: string; equipmentId: number | null; amount: number; details: string[] }
+interface DepBucket {
+  projectId: number;
+  projectName: string;
+  equipmentId: number;
+  equipmentCode: string;
+  equipmentName: string;
+  monthlyDepreciation: number;
+  assignedDays: number;
+  idle?: boolean;
+  amount: number;
+  details: string[];
+}
 const depKey = (projectId: number, equipmentId: number | null) => `${projectId}:${equipmentId ?? 0}`;
 
 async function handleIdleEquipment(
   eq: any,
   monthlyDepreciation: number,
-  yearMonth: string,
+  daysInMonth: number,
   year: number,
   month: number,
   platformProjectId: number | null,
@@ -61,7 +73,11 @@ async function handleIdleEquipment(
   if (targetProjectId) {
     const key = depKey(targetProjectId, eq.id);
     if (!projectCostMap.has(key)) {
-      projectCostMap.set(key, { projectId: targetProjectId, projectName: targetProjectName, equipmentId: eq.id, amount: 0, details: [] });
+      projectCostMap.set(key, {
+        projectId: targetProjectId, projectName: targetProjectName, equipmentId: eq.id,
+        equipmentCode: eq.equipment_id, equipmentName: eq.equipment_name, monthlyDepreciation,
+        assignedDays: daysInMonth, idle: true, amount: 0, details: []
+      });
     }
     const proj = projectCostMap.get(key)!;
     proj.amount += monthlyDepreciation;
@@ -439,8 +455,9 @@ router.get('/depreciation-summary/:yearMonth', authenticate, async (req, res) =>
   }
 });
 
-// 月底折旧成本归属生成（逐台设备落账，供定时任务与手动接口共用）
-export async function allocateDepreciation(yearMonth: string): Promise<{ allocatedCount: number; summary: any[]; yearMonth: string }> {
+// 月度折旧按项目和设备生成待确认快照，入账时才标记日历。
+export async function allocateDepreciation(yearMonth: string) {
+    if (!validMonth(yearMonth)) throw new Error('结算月份不正确');
     const [year, month] = yearMonth.split('-');
     const firstDay = `${year}-${month.padStart(2, '0')}-01`;
     const daysInMonth = new Date(parseInt(year), parseInt(month), 0).getDate();
@@ -460,7 +477,7 @@ export async function allocateDepreciation(yearMonth: string): Promise<{ allocat
       WHERE e.status != '报废' AND e.purchase_date IS NOT NULL AND e.total_price IS NOT NULL AND e.total_price > 0
     `);
 
-    let allocatedCount = 0;
+    const calendarIds: number[] = [];
     const projectCostMap = new Map<string, DepBucket>();
 
     for (const eq of allEquipment) {
@@ -475,7 +492,7 @@ export async function allocateDepreciation(yearMonth: string): Promise<{ allocat
 
       // 获取该设备当月日历数据
       const calendarDays: any = await query(`
-        SELECT project_id, project_name, COUNT(*) as days
+        SELECT project_id, project_name, COUNT(*) as days, JSON_ARRAYAGG(id) AS ids
         FROM equipment_daily_log
         WHERE equipment_id = ? AND log_date BETWEEN ? AND ?
         GROUP BY project_id, project_name
@@ -488,7 +505,7 @@ export async function allocateDepreciation(yearMonth: string): Promise<{ allocat
         const assignedDays = calendarDays.filter((d: any) => d.project_id != null).reduce((sum: number, d: any) => sum + d.days, 0);
 
         if (assignedDays > 0) {
-          // 有分配到项目的天数 — 累计到 项目×设备 维度，逐台落账
+          // 有分配到项目的天数 — 按项目和设备保留分摊明细，确认时按项目入账
           for (const day of calendarDays) {
             if (!day.project_id) continue; // 闲置不分配
 
@@ -497,105 +514,41 @@ export async function allocateDepreciation(yearMonth: string): Promise<{ allocat
 
             const key = depKey(day.project_id, eq.id);
             if (!projectCostMap.has(key)) {
-              projectCostMap.set(key, { projectId: day.project_id, projectName: day.project_name, equipmentId: eq.id, amount: 0, details: [] });
+              projectCostMap.set(key, {
+                projectId: day.project_id, projectName: day.project_name, equipmentId: eq.id,
+                equipmentCode: eq.equipment_id, equipmentName: eq.equipment_name, monthlyDepreciation,
+                assignedDays: 0, amount: 0, details: []
+              });
             }
             const proj = projectCostMap.get(key)!;
+            proj.assignedDays += Number(daysCount);
             proj.amount += cost;
-            proj.details.push(`${eq.equipment_name}(${eq.equipment_id}): ${daysCount}天 × Rp ${monthlyDepreciation} = Rp ${cost}`);
+            proj.details.push(`${eq.equipment_name}(${eq.equipment_id}): Rp ${monthlyDepreciation} × ${daysCount}/${daysInMonth} 天 = Rp ${cost}`);
           }
         } else {
           // 日历全为闲置，按闲置逻辑处理
-          handleIdleEquipment(eq, monthlyDepreciation, yearMonth, parseInt(year), parseInt(month), platformProjectId, platformProjectName, projectCostMap);
+          await handleIdleEquipment(eq, monthlyDepreciation, daysInMonth, parseInt(year), parseInt(month), platformProjectId, platformProjectName, projectCostMap);
         }
 
-        // 标记日历数据为已生成
-        await query(`
-          UPDATE equipment_daily_log
-          SET depreciation_applied = 1
-          WHERE equipment_id = ? AND log_date BETWEEN ? AND ?
-        `, [eq.id, firstDay, lastDay]);
+        for (const day of calendarDays) calendarIds.push(...day.ids);
       } else if (eq.status === '闲置中' && !eq.current_project_id) {
         // 无日历数据 + 状态闲置中 + 无当前项目 → 按状态更新时间判断归属
-        handleIdleEquipment(eq, monthlyDepreciation, yearMonth, parseInt(year), parseInt(month), platformProjectId, platformProjectName, projectCostMap);
+        await handleIdleEquipment(eq, monthlyDepreciation, daysInMonth, parseInt(year), parseInt(month), platformProjectId, platformProjectName, projectCostMap);
       }
     }
 
-    // 逐台设备插入折旧成本记录（equipment_id 挂设备，明细矩阵可按设备展示）
-    const costDateStr = `${year}-${month}-01`;
-
-    // 先删除当月旧折旧记录（避免重复）
-    await query(
-      `DELETE FROM cost_records WHERE cost_type = 'depreciation' AND cost_date = ?`,
-      [costDateStr]
-    );
-
-    for (const data of projectCostMap.values()) {
-      const totalAmount = Math.round(data.amount * 100) / 100;
-      if (totalAmount <= 0) continue;
-
-      const costId = `DEPR-${yearMonth}-${data.projectId}-E${data.equipmentId ?? 0}`;
-
-      // 先检查是否已有当月该设备的折旧记录，有则更新金额和说明
-      const existing: any = await query(
-        'SELECT id, amount, payment_description FROM cost_records WHERE cost_id = ? AND status = "active"',
-        [costId]
-      );
-
-      if (existing.length > 0) {
-        // 更新已有记录
-        await query(
-          'UPDATE cost_records SET amount = ?, payment_description = ? WHERE cost_id = ? AND status = "active"',
-          [totalAmount, data.projectName + ' ' + yearMonth + ' 设备折旧成本 Rp ' + totalAmount, costId]
-        );
-      } else {
-        // 插入新记录
-        await query(`
-          INSERT INTO cost_records (
-            cost_id, project_id, equipment_id, expense_category, expense_type,
-            cost_type, amount, payment_description, cost_date, payment_status, status
-          ) VALUES (?, ?, ?, '设备车辆成本', '设备折旧', 'depreciation', ?, ?, ?, 'paid', 'active')
-        `, [
-          costId,
-          data.projectId,
-          data.equipmentId,
-          totalAmount,
-          data.projectName + ' ' + yearMonth + ' 设备折旧成本 Rp ' + totalAmount,
-          costDateStr
-        ]);
-      }
-      allocatedCount++;
-    }
-
-    // 按项目聚合汇总结果（返回口径不变）
-    const byProject = new Map<number, { projectName: string; amount: number; details: string[] }>();
-    for (const data of projectCostMap.values()) {
-      if (!byProject.has(data.projectId)) {
-        byProject.set(data.projectId, { projectName: data.projectName, amount: 0, details: [] });
-      }
-      const p = byProject.get(data.projectId)!;
-      p.amount += data.amount;
-      p.details.push(...data.details);
-    }
-    const summary = Array.from(byProject.entries()).map(([projectId, data]) => ({
-      projectId,
-      projectName: data.projectName,
-      totalAmount: Math.round(data.amount * 100) / 100,
-      detailCount: data.details.length,
-      details: data.details
-    }));
-
-    return { allocatedCount, summary, yearMonth };
+    return submitMonthlyCosts('depreciation', yearMonth, [...projectCostMap.values()], calendarIds);
 }
 
 // 手动接口：月底折旧成本归属生成
 router.post('/depreciation-allocate', authenticate, authorize('admin', 'equipment_admin'), async (req, res) => {
   try {
     const { yearMonth } = req.body;
-    if (!yearMonth || !/^\d{4}-\d{2}$/.test(yearMonth)) {
+    if (!validMonth(yearMonth)) {
       return res.status(400).json({ error: 'yearMonth 格式不正确，应为 YYYY-MM' });
     }
     const result = await allocateDepreciation(yearMonth);
-    res.json({ message: '折旧成本归属生成完成', ...result });
+    res.json(result);
   } catch (error: any) {
     console.error('折旧成本归属错误:', error.message);
     res.status(500).json({ error: '折旧成本归属失败' });

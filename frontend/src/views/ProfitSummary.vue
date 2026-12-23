@@ -47,144 +47,125 @@
       </div>
     </el-card>
 
-    <!-- 视图页：汇总表 / 图表页（柱状图+折线图同屏）；头部隐藏，由筛选行切换器驱动 -->
-    <el-tabs v-model="activeView" class="view-tabs view-tabs--headless">
-      <el-tab-pane name="table">
-        <!-- 盈利看板：月度盈亏全景（利润 diverging 柱/收支对比双柱）+ 累计利润走势 + 资金口径指标栈/成本结构 -->
-        <el-card ref="tableCardRef" shadow="never" class="table-card">
-          <!-- 报告头：标题+年份+口径 chips；指标带：年度关键指标四卡（利润率带进度条） -->
-          <div class="report-band">
-            <div class="report-title"><span class="report-bar"></span>{{ $t('盈利汇总') }}<span class="report-year">{{ year }}</span></div>
-            <div class="report-meta">
-              <span class="meta-chip">{{ scopeLabel }}</span>
-              <span class="meta-note">{{ $t('盈利为收入减折旧分摊与直接支出') }}</span>
+    <el-card shadow="never" class="profit-report" v-loading="loading">
+      <div class="report-band">
+        <div class="report-title"><el-icon :size="17"><TrendCharts /></el-icon>{{ $t('盈利汇总') }}<span class="report-year">{{ year }}</span></div>
+        <div class="report-meta">
+          <span class="meta-chip" :title="scopeLabel">{{ scopeLabel }}</span>
+          <span class="meta-note">{{ $t('盈利为收入减折旧分摊与直接支出') }}</span>
+        </div>
+      </div>
+      <div class="kpi-band">
+        <div
+          v-for="k in kpiTiles"
+          :key="k.key"
+          class="kpi-tile" :class="k.key"
+          :style="{ '--tc': k.color, '--tcs': k.soft }"
+        >
+          <div class="kpi-ico"><el-icon :size="16"><component :is="k.icon" /></el-icon></div>
+          <div class="kpi-main">
+            <div class="kpi-label">{{ k.label }}</div>
+            <div class="kpi-num" :class="{ neg: k.neg }" :title="k.title">{{ k.text }}</div>
+            <div class="kpi-sub">{{ k.sub }}</div>
+            <div v-if="k.bar !== null" class="kpi-track"><i :style="{ width: k.bar + '%' }"></i></div>
+          </div>
+        </div>
+      </div>
+      <div v-show="activeView === 'table'" class="viz-grid">
+        <!-- 月度盈亏全景：利润 diverging 柱（零轴上下红绿）/ 收支对比双柱可切；柱顶直标 + 悬停明细 + 点击下钻 -->
+        <section class="viz-panel pnl-panel">
+          <div class="panel-head">
+            <span class="panel-title">{{ $t('月度盈亏全景') }}</span>
+            <div class="mode-switch" role="tablist" :aria-label="$t('视图切换')">
+              <button type="button" role="tab" :aria-selected="pnlMode === 'profit'" class="mode-item" :class="{ active: pnlMode === 'profit' }" @click="pnlMode = 'profit'">{{ $t('利润') }}</button>
+              <button type="button" role="tab" :aria-selected="pnlMode === 'compare'" class="mode-item" :class="{ active: pnlMode === 'compare' }" @click="pnlMode = 'compare'">{{ $t('收支对比') }}</button>
+            </div>
+            <span v-if="pnlMode === 'profit'" class="legend"><i class="dot d-pos"></i>{{ $t('盈利') }}<i class="dot d-neg"></i>{{ $t('亏损') }}</span>
+            <span v-else class="legend"><i class="dot d-inc"></i>{{ $t('收入') }}<i class="dot d-cost"></i>{{ $t('支出') }}</span>
+            <span class="panel-hint">{{ $t('点击柱条查看当月明细') }}</span>
+          </div>
+          <div class="p-chart">
+            <div class="m-grid">
+              <div v-for="tk in pnlTicks" :key="tk.pct" class="grid-line" :class="{ 'zero-line': tk.value === 0 }" :style="{ bottom: tk.pct + '%' }"><span>{{ tk.label }}</span></div>
+            </div>
+            <div class="p-cols">
+              <div
+                v-for="b in pnlBars"
+                :key="b.month"
+                class="p-col"
+                :data-month="b.month"
+                tabindex="0"
+                role="button"
+                :aria-label="`${b.label} · ${$t('利润')} ${fmtRp(b.profit)}`"
+                @click="openMonthDetail(b.month)"
+                @keyup.enter="openMonthDetail(b.month)"
+                @keydown.space.prevent="openMonthDetail(b.month)"
+              >
+                <div class="m-tip">
+                  <b>{{ b.label }}</b>
+                  <span><i class="dot d-inc"></i>{{ $t('收入') }}：{{ fmtRp(b.income) }}</span>
+                  <span><i class="dot d-cost"></i>{{ $t('支出') }}：{{ fmtRp(b.cost) }}</span>
+                  <span :class="{ 'tip-neg': b.profit < 0 }"><i class="dot" :class="b.profit < 0 ? 'd-neg' : 'd-pos'"></i>{{ $t('利润') }}：{{ fmtRp(b.profit) }}</span>
+                </div>
+                <div class="p-bars">
+                  <template v-if="pnlMode === 'profit'">
+                    <i v-if="b.profit" class="bar bar-profit" :class="{ 'is-neg': b.profit < 0 }" :style="b.barStyle"></i>
+                    <span class="p-val" :class="{ 'neg-text': b.profit < 0, 'is-zero': !b.profit }" :style="b.valStyle">{{ fmtCompact(b.profit) }}</span>
+                  </template>
+                  <template v-else>
+                    <i v-if="b.income" class="bar bar-inc" :style="b.incomeStyle"></i>
+                    <i v-if="b.cost" class="bar bar-cost" :style="b.costStyle"></i>
+                  </template>
+                </div>
+                <span class="m-label" :class="{ 'neg-text': pnlMode === 'profit' && b.profit < 0 }">{{ b.label }}</span>
+              </div>
             </div>
           </div>
-          <div class="kpi-band">
-            <div
-              v-for="(k, i) in kpiTiles"
-              :key="k.key"
-              class="kpi-tile"
-              :style="{ '--tc': k.color, '--tcs': k.soft, animationDelay: `${i * 70}ms` }"
-            >
-              <div class="kpi-ico"><el-icon :size="16"><component :is="k.icon" /></el-icon></div>
-              <div class="kpi-main">
-                <div class="kpi-label">{{ k.label }}</div>
-                <div class="kpi-num" :class="{ neg: k.neg }" :title="k.title">{{ k.text }}</div>
-                <div class="kpi-sub">{{ k.sub }}</div>
-                <div v-if="k.bar !== null" class="kpi-track"><i :style="{ width: k.bar + '%' }"></i></div>
+          <div class="cum-strip">
+            <div class="cum-head">
+              <span class="cum-title">{{ $t('累计利润走势') }}</span>
+              <span class="cum-val" :class="{ 'neg-text': grandProfit < 0 }">{{ fmtRp(grandProfit) }}</span>
+              <span class="cum-sub">{{ $t('单位：Rp') }}</span>
+            </div>
+            <svg class="cum-svg" viewBox="0 0 120 30" preserveAspectRatio="none" aria-hidden="true">
+              <line x1="0" x2="120" :y1="cumZeroY" :y2="cumZeroY" class="cum-zero" />
+              <path :d="cumProfitArea" class="cum-area" :class="{ 'is-neg': grandProfit < 0 }" />
+              <path :d="cumProfitPath" class="cum-line" :class="{ 'is-neg': grandProfit < 0 }" />
+            </svg>
+          </div>
+        </section>
+        <!-- 资金口径：四指标栈 + 成本结构（折旧非现金 vs 直接支出） -->
+        <aside class="viz-panel cash-panel">
+          <div class="panel-head">
+            <span class="panel-title">{{ $t('资金口径') }}</span>
+            <span class="panel-hint">{{ $t('单位：Rp') }}</span>
+          </div>
+          <div class="stat-stack">
+            <div v-for="s in cashStats" :key="s.key" class="cash-row" :style="{ '--tc': s.color, '--tcs': s.soft }">
+              <div class="stat-ico"><el-icon :size="15"><component :is="s.icon" /></el-icon></div>
+              <div class="stat-main">
+                <span class="stat-label">{{ s.label }}</span>
+                <span class="stat-sub">{{ s.sub }}</span>
               </div>
+              <span class="stat-val" :class="{ neg: s.value < 0 }" :title="formatMoney(s.value)">{{ fmtRp(s.value) }}</span>
             </div>
           </div>
-          <div class="viz-grid" v-loading="loading">
-            <!-- 月度盈亏全景：利润 diverging 柱（零轴上下红绿）/ 收支对比双柱可切；柱顶直标 + 悬停明细 + 点击下钻 -->
-            <section class="viz-panel pnl-panel">
-              <div class="panel-head">
-                <span class="panel-title">{{ $t('月度盈亏全景') }}</span>
-                <div class="mode-switch" role="tablist" :aria-label="$t('视图切换')">
-                  <span class="mode-thumb" :class="{ 'is-compare': pnlMode === 'compare' }"></span>
-                  <button type="button" role="tab" :aria-selected="pnlMode === 'profit'" class="mode-item" :class="{ active: pnlMode === 'profit' }" @click="pnlMode = 'profit'">{{ $t('利润') }}</button>
-                  <button type="button" role="tab" :aria-selected="pnlMode === 'compare'" class="mode-item" :class="{ active: pnlMode === 'compare' }" @click="pnlMode = 'compare'">{{ $t('收支对比') }}</button>
-                </div>
-                <span v-if="pnlMode === 'profit'" class="legend"><i class="dot d-pos"></i>{{ $t('盈利') }}<i class="dot d-neg"></i>{{ $t('亏损') }}</span>
-                <span v-else class="legend"><i class="dot d-inc"></i>{{ $t('收入') }}<i class="dot d-cost"></i>{{ $t('支出') }}</span>
-                <span class="panel-hint">{{ $t('点击柱条查看当月明细') }}</span>
-              </div>
-              <div class="p-chart">
-                <div class="m-grid">
-                  <div v-for="tk in pnlTicks" :key="tk.pct" class="grid-line" :style="{ bottom: tk.pct + '%' }"><span>{{ tk.label }}</span></div>
-                </div>
-                <div v-if="pnlMode === 'profit'" class="zero-line" :style="{ bottom: zeroPct + '%' }"><span>0</span></div>
-                <div class="p-cols">
-                  <div
-                    v-for="b in pnlBars"
-                    :key="b.month"
-                    class="p-col"
-                    :data-month="b.month"
-                    tabindex="0"
-                    role="button"
-                    :aria-label="`${b.label} · ${$t('利润')} ${fmtRp(b.profit)}`"
-                    @click="openMonthDetail(b.month)"
-                    @keyup.enter="openMonthDetail(b.month)"
-                  >
-                    <div class="m-tip">
-                      <b>{{ b.label }}</b>
-                      <span><i class="dot d-inc"></i>{{ $t('收入') }}：{{ fmtRp(b.income) }}</span>
-                      <span><i class="dot d-cost"></i>{{ $t('支出') }}：{{ fmtRp(b.cost) }}</span>
-                      <span :class="{ 'tip-neg': b.profit < 0 }"><i class="dot" :class="b.profit < 0 ? 'd-neg' : 'd-pos'"></i>{{ $t('利润') }}：{{ fmtRp(b.profit) }}</span>
-                    </div>
-                    <div class="p-bars">
-                      <template v-if="pnlMode === 'profit'">
-                        <i v-if="b.profit" class="bar bar-profit" :class="{ 'is-neg': b.profit < 0 }" :style="b.barStyle"></i>
-                        <span class="p-val" :class="{ 'neg-text': b.profit < 0, 'is-inside': b.valInside }" :style="b.valStyle">{{ fmtCompact(b.profit) }}</span>
-                      </template>
-                      <template v-else>
-                        <i v-if="b.income" class="bar bar-inc" :style="{ height: b.iPct + '%' }"></i>
-                        <i v-if="b.cost" class="bar bar-cost" :style="{ height: b.cPct + '%' }"></i>
-                      </template>
-                    </div>
-                    <span class="m-label" :class="{ 'neg-text': pnlMode === 'profit' && b.profit < 0 }">{{ b.label }}</span>
-                  </div>
-                </div>
-              </div>
-              <div class="cum-strip">
-                <div class="cum-head">
-                  <span class="cum-title">{{ $t('累计利润走势') }}</span>
-                  <span class="cum-val" :class="{ 'neg-text': grandProfit < 0 }">{{ fmtRp(grandProfit) }}</span>
-                  <span class="cum-sub">{{ $t('收入') }} {{ fmtRp(grandIncome) }} · {{ $t('支出') }} {{ fmtRp(grandCost) }}</span>
-                </div>
-                <svg class="cum-svg" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">
-                  <line x1="0" x2="100" :y1="cumZeroY" :y2="cumZeroY" class="cum-zero" />
-                  <path :d="cumProfitArea" class="cum-area" :class="{ 'is-neg': grandProfit < 0 }" />
-                  <path :d="cumProfitPath" class="cum-line" :class="{ 'is-neg': grandProfit < 0 }" />
-                </svg>
-              </div>
-            </section>
-            <!-- 资金口径：四指标栈 + 成本结构（折旧非现金 vs 直接支出） -->
-            <aside class="viz-panel cash-panel">
-              <div class="panel-head">
-                <span class="panel-title">{{ $t('资金口径') }}</span>
-                <span class="panel-hint">{{ $t('单位：Rp') }}</span>
-              </div>
-              <div class="stat-stack">
-                <div v-for="s in cashStats" :key="s.key" class="stat-row" :style="{ '--tc': s.color, '--tcs': s.soft }">
-                  <div class="stat-ico"><el-icon :size="15"><component :is="s.icon" /></el-icon></div>
-                  <div class="stat-main">
-                    <span class="stat-label">{{ s.label }}</span>
-                    <span class="stat-sub">{{ s.sub }}</span>
-                  </div>
-                  <span class="stat-val" :class="{ neg: s.value < 0 }" :title="formatMoney(s.value)">{{ fmtRp(s.value) }}</span>
-                </div>
-              </div>
-              <div class="group-head"><span>{{ $t('成本结构') }}</span><span class="group-n">{{ fmtCompact(grandCost) }}</span></div>
-              <div class="cost-bar">
-                <i class="seg-dep" :style="{ width: depPct + '%' }" :title="`${$t('折旧')} ${fmtRp(grandDepreciation)}`"></i>
-                <i class="seg-direct" :style="{ width: (100 - depPct) + '%' }" :title="`${$t('直接成本')} ${fmtRp(grandCost - grandDepreciation)}`"></i>
-              </div>
-              <div class="cost-legend">
-                <span><i class="dot d-dep"></i>{{ $t('折旧') }} {{ depPct }}% · {{ fmtRp(grandDepreciation) }}</span>
-                <span><i class="dot d-direct"></i>{{ $t('直接成本') }} {{ 100 - depPct }}% · {{ fmtRp(grandCost - grandDepreciation) }}</span>
-              </div>
-              <p class="cash-note">{{ $t('折旧为非现金支出') }}</p>
-            </aside>
+          <div class="group-head"><span>{{ $t('成本结构') }}</span><span class="group-n">{{ fmtCompact(grandCost) }}</span></div>
+          <div class="cost-bar">
+            <i class="seg-dep" :style="{ width: depPct + '%' }" :title="`${$t('折旧')} ${fmtRp(grandDepreciation)}`"></i>
+            <i class="seg-direct" :style="{ width: directPct + '%' }" :title="`${$t('直接成本')} ${fmtRp(grandCost - grandDepreciation)}`"></i>
           </div>
-        </el-card>
-      </el-tab-pane>
-      <el-tab-pane name="charts">
-        <!-- 图表页：月度盈利折线图整行展示（利润零轴红绿分色 + 累计利润副轴虚线） -->
-        <el-row :gutter="16">
-          <el-col :span="24">
-            <el-card shadow="never" class="chart-card">
-              <div class="chart-head">
-                <span class="chart-title">{{ $t('月度盈利') }}</span>
-                <span class="chart-sub">{{ $t('零轴红绿分色与累计利润走势') }}</span>
-              </div>
-              <div ref="chartRef" class="chart-box chart-box--line"></div>
-            </el-card>
-          </el-col>
-        </el-row>
-      </el-tab-pane>
-    </el-tabs>
+          <div class="cost-legend">
+            <span><i class="dot d-dep"></i>{{ $t('折旧') }} {{ depPct }}% <b>{{ fmtRp(grandDepreciation) }}</b></span>
+            <span><i class="dot d-direct"></i>{{ $t('直接成本') }} {{ directPct }}% <b>{{ fmtRp(grandCost - grandDepreciation) }}</b></span>
+          </div>
+          <p class="cash-note">{{ $t('折旧为非现金支出') }}</p>
+        </aside>
+      </div>
+      <div v-show="activeView === 'charts'" class="viz-panel chart-card">
+        <div ref="chartRef" class="chart-box"></div>
+      </div>
+    </el-card>
 
     <!-- 下钻弹窗：利润月份格点击 → 该月全部设备收入/折旧/直接成本/盈利明细（数据已在矩阵行内，无需再请求） -->
     <el-dialog v-model="detailVisible" append-to-body class="profit-detail-dialog" :title="detailTitle" width="920px" top="6vh">
@@ -194,7 +175,7 @@
         <span>{{ $t('支出') }}(Rp): <b>{{ formatMoney(detailTotals.cost) }}</b></span>
         <span>{{ $t('利润') }}(Rp): <b :class="{ 'neg-text': detailTotals.profit < 0 }">{{ formatMoney(detailTotals.profit) }}</b></span>
       </div>
-      <el-table stripe :data="detailRows" border size="small" max-height="460" show-summary :summary-method="getDetailSummaries" :empty-text="$t('暂无数据')">
+      <AdaptiveTable stripe :data="detailRows" border size="small" max-height="460" show-summary :summary-method="getDetailSummaries" :empty-text="$t('暂无数据')">
         <el-table-column prop="code" :label="$t('设备')" width="120" fixed>
           <template #default="{ row }"><span class="eq-code" :title="`${row.code} ${row.name || ''}`">{{ row.code }}</span></template>
         </el-table-column>
@@ -216,14 +197,15 @@
             <span :class="{ 'zero-text': !row.profit, 'neg-text': row.profit < 0 }" class="num-cell" :title="formatMoney(row.profit)">{{ row.profit ? formatTotal(row.profit) : '-' }}</span>
           </template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import AdaptiveTable from '../components/AdaptiveTable.vue'
 import { useI18n } from 'vue-i18n'
-const { t } = useI18n()
+const { t, locale } = useI18n()
 import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch, h } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -241,11 +223,8 @@ const projectId = ref(props.initialProjectId || 0) // 0 = 全部项目
 const projectOptions = ref<any[]>([])
 const loading = ref(false)
 
-// 视图标签页：table=盈利看板；charts=柱状图+折线图同屏
+// 视图标签页：table=盈利看板；charts=月度与累计折线图
 const activeView = ref<'table' | 'charts'>('table')
-
-// 看板卡片引用：合并页域切换隐藏→可见时触发图表 resize
-const tableCardRef = ref<any>()
 
 // 盈亏全景图模式：profit=利润 diverging 柱（零轴上下红绿）；compare=收入/支出对比双柱
 const pnlMode = ref<'profit' | 'compare'>('profit')
@@ -313,10 +292,10 @@ const scopeLabel = computed(() => projectId.value
 const marginText = computed(() => grandIncome.value > 0 ? `${Math.round((grandProfit.value / grandIncome.value) * 100)}%` : '-')
 const marginPct = computed(() => grandIncome.value > 0 ? Math.max(0, Math.min(100, Math.round((grandProfit.value / grandIncome.value) * 100))) : 0)
 const kpiTiles = computed(() => [
-  { key: 'income', label: t('总收入'), text: fmtRp(grandIncome.value), title: formatMoney(grandIncome.value), neg: grandIncome.value < 0, sub: `${t('月均')} ${fmtRp(grandIncome.value / 12)}`, bar: null, color: '#2563EB', soft: '#EFF4FF', icon: Coin },
-  { key: 'cost', label: t('总支出'), text: fmtRp(grandCost.value), title: formatMoney(grandCost.value), neg: false, sub: `${t('月均')} ${fmtRp(grandCost.value / 12)}`, bar: null, color: '#D97706', soft: '#FFF7E6', icon: Wallet },
-  { key: 'profit', label: t('利润'), text: fmtRp(grandProfit.value), title: formatMoney(grandProfit.value), neg: grandProfit.value < 0, sub: `${t('月均')} ${fmtRp(grandProfit.value / 12)}`, bar: null, color: grandProfit.value < 0 ? '#C00000' : '#16A34A', soft: grandProfit.value < 0 ? '#FFF1F2' : '#F0FDF4', icon: TrendCharts },
-  { key: 'margin', label: t('利润率'), text: marginText.value, title: `${formatMoney(grandProfit.value)} / ${formatMoney(grandIncome.value)}`, neg: grandProfit.value < 0, sub: `${t('利润')} / ${t('收入')}`, bar: marginPct.value, color: '#92400E', soft: '#FFF7E6', icon: Odometer }
+  { key: 'income', label: t('总收入'), text: fmtRp(grandIncome.value), title: formatMoney(grandIncome.value), neg: grandIncome.value < 0, sub: `${t('月均')} ${fmtRp(grandIncome.value / 12)}`, bar: null, color: '#416EBA', soft: '#EFF4FF', icon: Coin },
+  { key: 'cost', label: t('总支出'), text: fmtRp(grandCost.value), title: formatMoney(grandCost.value), neg: false, sub: `${t('月均')} ${fmtRp(grandCost.value / 12)}`, bar: null, color: '#AD7029', soft: '#FCF2E3', icon: Wallet },
+  { key: 'profit', label: t('利润'), text: fmtRp(grandProfit.value), title: formatMoney(grandProfit.value), neg: grandProfit.value < 0, sub: `${t('月均')} ${fmtRp(grandProfit.value / 12)}`, bar: null, color: grandProfit.value < 0 ? '#C65454' : '#118675', soft: grandProfit.value < 0 ? '#FFF1F2' : '#E4F5F0', icon: TrendCharts },
+  { key: 'margin', label: t('利润率'), text: marginText.value, title: `${formatMoney(grandProfit.value)} / ${formatMoney(grandIncome.value)}`, neg: grandProfit.value < 0, sub: `${t('利润')} / ${t('收入')}`, bar: marginPct.value, color: '#536CB0', soft: '#EAF0FD', icon: Odometer }
 ])
 
 // 导出工作表右栏指标栈（原版式保留：每块合并 2 行，值/标签交替）
@@ -344,69 +323,49 @@ const fmtCompact = (v: any) => {
   const a = Math.abs(n)
   const s = n < 0 ? '-' : ''
   if (a >= 1e9) return `${s}${(a / 1e9).toFixed(1)}B`
-  if (a >= 1e6) return `${s}${Math.round(a / 1e6)}M`
-  if (a >= 1e3) return `${s}${Math.round(a / 1e3)}K`
-  return `${s}${Math.round(a)}`
+  if (a >= 1e6) return `${s}${Number((a / 1e6).toFixed(a < 1e7 ? 1 : 0))}M`
+  if (a >= 1e3) return `${s}${Number((a / 1e3).toFixed(a < 1e4 ? 1 : 0))}K`
+  return `${s}${Number(a.toFixed(2))}`
 }
 
-// 利润 diverging 柱量程：正向峰值 + 负向峰值，零轴位置 = 负向占比
-const pnlRange = computed(() => {
-  const profits = monthSums.value.profit.map(v => Number(v) || 0)
-  const maxPos = Math.max(0, ...profits)
-  const maxNeg = Math.max(0, ...profits.map(v => -v))
-  return { maxPos, maxNeg, range: maxPos + maxNeg }
+// 两种柱图共用刻度。零线、金额和柱端都以同一绘图区为基准。
+const pnlScale = computed(() => {
+  const { profit, income, cost } = monthSums.value
+  const values = pnlMode.value === 'profit' ? profit : [...income, ...cost]
+  const low = Math.min(0, ...values)
+  const high = Math.max(0, ...values)
+  const rough = (high - low) / 4 || 1
+  const unit = 10 ** Math.floor(Math.log10(rough))
+  const step = ([1, 2, 2.5, 5, 10].find(n => n * unit >= rough) || 10) * unit
+  const first = Math.floor(low / step)
+  const last = high === low ? 1 : Math.ceil(high / step)
+  const pct = (value: number) => (value / step - first) * 100 / (last - first)
+  return { first, last, step, pct }
 })
-const zeroPct = computed(() => pnlRange.value.range > 0 ? (pnlRange.value.maxNeg / pnlRange.value.range) * 100 : 50)
-// 收支对比模式共用刻度：收入/支出月度绝对值峰值
-const compareMax = computed(() => Math.max(0, ...monthSums.value.income.map(v => Math.abs(Number(v) || 0)), ...monthSums.value.cost.map(v => Math.abs(Number(v) || 0))))
-
-// 12 个月柱条：利润模式零轴上下定位（barStyle）+ 柱顶/柱底直标（valStyle）；对比模式双柱高度百分比
-const pnlBars = computed(() => {
-  const ms = monthSums.value
-  const { range } = pnlRange.value
-  const zero = zeroPct.value
-  const maxIC = compareMax.value
-  return Array.from({ length: 12 }, (_, i) => {
-    const profit = Number(ms.profit[i]) || 0
-    const income = Number(ms.income[i]) || 0
-    const cost = Number(ms.cost[i]) || 0
-    const hPct = profit !== 0 && range > 0 ? Math.max(1.5, (Math.abs(profit) / range) * 100) : 0
-    const barStyle = profit >= 0
-      ? { bottom: `${zero}%`, height: `${hPct}%` }
-      : { bottom: `${zero - hPct}%`, height: `${hPct}%` }
-    // 直标默认悬于柱端外侧；柱端贴近绘图区边缘（外侧放不下 15px 标签）时改置柱内胶囊，避免压月份标签/面板头
-    const valInside = profit !== 0 && (profit >= 0 ? 100 - (zero + hPct) < 6.5 : zero - hPct < 6.5)
-    const valStyle = profit >= 0
-      ? { bottom: valInside ? `calc(${zero + hPct / 2}% - 7px)` : `calc(${zero + hPct}% + 3px)` }
-      : { bottom: valInside ? `calc(${zero - hPct / 2}% - 7px)` : `calc(${zero - hPct}% - 15px)` }
-    return {
-      month: i + 1,
-      label: t(`${i + 1}月`),
-      income,
-      cost,
-      profit,
-      barStyle,
-      valStyle,
-      valInside,
-      iPct: income !== 0 && maxIC > 0 ? Math.max(2, (Math.abs(income) / maxIC) * 100) : 0,
-      cPct: cost !== 0 && maxIC > 0 ? Math.max(2, (Math.abs(cost) / maxIC) * 100) : 0
-    }
+const pnlTicks = computed(() => {
+  const { first, last, step, pct } = pnlScale.value
+  return Array.from({ length: last - first + 1 }, (_, i) => {
+    const value = (first + i) * step
+    return { value, pct: pct(value), label: fmtCompact(value) }
   })
 })
-
-// 网格刻度：利润模式标正/负峰值（零线单独渲染）；对比模式 0/25/50/75/100 缩略刻度
-const pnlTicks = computed(() => {
-  if (pnlMode.value === 'compare') {
-    return [100, 75, 50, 25, 0].map(p => ({ pct: p, label: fmtCompact(compareMax.value * p / 100) }))
-  }
-  const { maxPos, maxNeg, range } = pnlRange.value
-  if (range <= 0) return [{ pct: 50, label: '0' }]
-  const ticks = [{ pct: 100, label: fmtCompact(maxPos) }]
-  if (maxNeg > 0) ticks.push({ pct: 0, label: fmtCompact(-maxNeg) })
-  return ticks
+const pnlBars = computed(() => {
+  const { pct } = pnlScale.value
+  const bar = (value: number) => ({
+    bottom: `${pct(Math.min(0, value))}%`,
+    height: `${Math.abs(pct(value) - pct(0))}%`
+  })
+  return monthRows.value.map(row => ({
+    ...row,
+    label: t(`${row.month}月`),
+    barStyle: bar(row.profit),
+    valStyle: { bottom: `${pct(row.profit)}%` },
+    incomeStyle: bar(row.income),
+    costStyle: bar(row.cost)
+  }))
 })
 
-// 累计利润走势 SVG（viewBox 100×30）：含 0 归一，面积闭合回零线，正绿负红
+// 累计利润走势 SVG（每月居中对齐上方柱条）：含 0 归一，面积闭合回零线，正绿负红
 const cumProfitSeries = computed(() => {
   let acc = 0
   const vals = monthSums.value.profit.map(v => (acc += Number(v) || 0))
@@ -414,11 +373,11 @@ const cumProfitSeries = computed(() => {
   const max = Math.max(0, ...vals)
   const span = max - min || 1
   const y = (v: number) => 29 - ((v - min) / span) * 27
-  const pts = vals.map((v, i) => `${((i / 11) * 100).toFixed(2)},${y(v).toFixed(2)}`)
+  const pts = vals.map((v, i) => `${i * 10 + 5},${y(v).toFixed(2)}`)
   const zeroY = y(0)
   return {
     line: `M${pts.join(' L')}`,
-    area: `M0,${zeroY.toFixed(2)} L${pts.join(' L')} L100,${zeroY.toFixed(2)} Z`,
+    area: `M5,${zeroY.toFixed(2)} L${pts.join(' L')} L115,${zeroY.toFixed(2)} Z`,
     zeroY
   }
 })
@@ -429,11 +388,12 @@ const cumZeroY = computed(() => cumProfitSeries.value.zeroY)
 // 资金口径四指标栈：实际已收款/实际支出/浮动盈亏/浮动盈亏(不含设备折旧)
 const incRatePct = computed(() => grandIncome.value > 0 ? Math.round((receivedTotal.value / grandIncome.value) * 100) : 0)
 const depPct = computed(() => grandCost.value > 0 ? Math.round((grandDepreciation.value / grandCost.value) * 100) : 0)
+const directPct = computed(() => grandCost.value > 0 ? 100 - depPct.value : 0)
 const cashStats = computed(() => [
-  { key: 'received', label: t('实际已收款'), sub: `${t('回款率')} ${incRatePct.value}%`, value: receivedTotal.value, color: '#16A34A', soft: '#F0FDF4', icon: Wallet },
-  { key: 'spent', label: t('实际支出'), sub: `${t('折旧')} + ${t('直接成本')}`, value: grandCost.value, color: '#D97706', soft: '#FFF7E6', icon: Coin },
-  { key: 'float', label: t('浮动盈亏'), sub: `${t('实际已收款')} − ${t('实际支出')}`, value: floatProfit.value, color: floatProfit.value < 0 ? '#C00000' : '#16A34A', soft: floatProfit.value < 0 ? '#FFF1F2' : '#F0FDF4', icon: TrendCharts },
-  { key: 'exdep', label: t('浮动盈亏(不含设备折旧)'), sub: `${t('利润')} + ${t('折旧')}`, value: floatExDep.value, color: floatExDep.value < 0 ? '#C00000' : '#92400E', soft: floatExDep.value < 0 ? '#FFF1F2' : '#FFF7E6', icon: Odometer }
+  { key: 'received', label: t('实际已收款'), sub: `${t('回款率')} ${incRatePct.value}%`, value: receivedTotal.value, color: '#118675', soft: '#E4F5F0', icon: Wallet },
+  { key: 'spent', label: t('实际支出'), sub: `${t('折旧')} + ${t('直接成本')}`, value: grandCost.value, color: '#AD7029', soft: '#FCF2E3', icon: Coin },
+  { key: 'float', label: t('浮动盈亏'), sub: `${t('实际已收款')} − ${t('实际支出')}`, value: floatProfit.value, color: floatProfit.value < 0 ? '#C65454' : '#118675', soft: floatProfit.value < 0 ? '#FFF1F2' : '#E4F5F0', icon: TrendCharts },
+  { key: 'exdep', label: t('浮动盈亏(不含设备折旧)'), sub: `${t('利润')} + ${t('折旧')}`, value: floatExDep.value, color: floatExDep.value < 0 ? '#C65454' : '#536CB0', soft: floatExDep.value < 0 ? '#FFF1F2' : '#FCF2E3', icon: Odometer }
 ])
 
 // 加载收入汇总：单项目/全部项目（全部=所有子项目，排除母项目/平台，逐项目套计价公式）
@@ -762,89 +722,125 @@ const openMonthDetail = (month: number) => {
   detailVisible.value = true
 }
 
-// ---------- 图表：月度盈利折线图（利润零轴红绿分色 + 峰谷直标 + 累计利润副轴虚线，整行单图） ----------
+// 月度和累计使用同一月份刻度，分开绘制，防止两种量级共用双轴造成误读。
 const chartRef = ref<HTMLElement>()
 let chart: echarts.ECharts | null = null
+let chartRo: ResizeObserver | undefined
 
 function renderCharts() {
-  const rows = allRows.value
-  const monthNames = Array.from({ length: 12 }, (_, i) => t(`${i + 1}月`))
-  if (chartRef.value) {
-    chart = chart || echarts.init(chartRef.value)
-    const narrow = chartRef.value.clientWidth < 480
-    const profits = Array.from({ length: 12 }, (_, i) => rows.reduce((acc, r) => acc + (Number(r[`m${i + 1}`]) || 0), 0))
-    let run = 0
-    const cum = profits.map(v => (run += v))
-    const maxV = Math.max(...profits)
-    const minV = Math.min(...profits)
-    // 零轴分色不用 visualMap（其分段渐变在退化数据范围下会触发 ECharts 内部 coord 异常）：
-    // 逐点按符号着色 + 线条纵向渐变（零轴下红/上绿，偏移按真实轴范围折算）
-    const span = maxV - minV
-    const zeroOffset = span > 0 ? Math.min(1, Math.max(0, maxV / span)) : 1
-    const lineColor = minV >= 0 ? '#16A34A' : maxV < 0 ? '#C00000' : {
-      type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
-      colorStops: [
-        { offset: 0, color: '#16A34A' },
-        { offset: zeroOffset, color: '#16A34A' },
-        { offset: zeroOffset, color: '#C00000' },
-        { offset: 1, color: '#C00000' }
-      ],
-      global: false
-    }
-    chart.setOption({
-      ...baseLineOption(monthNames, '#D97706', narrow, { right: narrow ? 46 : 64, secondAxis: true }),
-      series: [
-        lineSeries(t('利润'), maxV < 0 ? '#C00000' : '#16A34A', profits.map(v => ({ value: v, itemStyle: { color: v < 0 ? '#C00000' : '#16A34A' } })), {
-          symbolSize: 6,
-          // 可为负的指标不用面积填充（零轴下会形成大块遮挡），改柔光投影提升主线存在感
-          lineStyle: { width: 3, color: lineColor, shadowBlur: 10, shadowColor: 'rgba(15,36,64,0.18)', shadowOffsetY: 6 },
-          markLine: {
-            silent: true, symbol: 'none', data: [{ yAxis: 0 }],
-            lineStyle: { color: '#94A3B8', type: 'dashed', width: 1.2 },
-            label: { show: true, position: 'insideEndTop', formatter: '0', color: '#64748B', fontSize: 10 }
-          },
-          markPoint: {
-            ...peakMarkPoints(),
-            data: [
-              { type: 'max', name: '峰值', itemStyle: { color: maxV < 0 ? '#C00000' : '#16A34A' } },
-              { type: 'min', name: '谷值', label: { position: 'top' }, itemStyle: { color: minV < 0 ? '#C00000' : '#16A34A' } } // 谷值贴近轴下限时下标会压月份标签，折线谷点上方为空腔改上标
-            ]
-          }
-        }),
-        {
-          name: t('累计利润'), type: 'line', yAxisIndex: 1,
-          smooth: 0.35, symbol: 'none',
-          lineStyle: { width: 1.8, color: '#2563EB', type: [4, 4] },
-          itemStyle: { color: '#2563EB' },
-          emphasis: { focus: 'series' },
-          data: cum
-        }
-      ]
-    }, true)
+  const el = chartRef.value
+  if (!el?.clientWidth || !el.clientHeight) return
+  if (!chart) {
+    chart = echarts.init(el)
+    chart.on('click', 'series.line', ({ dataIndex }) => openMonthDetail(dataIndex + 1))
+  } else if (chart.getWidth() !== el.clientWidth || chart.getHeight() !== el.clientHeight) {
+    chart.resize()
   }
-}
-
-let resizeTimer: ReturnType<typeof setTimeout> | null = null
-const onResize = () => {
-  if (resizeTimer) clearTimeout(resizeTimer)
-  resizeTimer = setTimeout(() => {
-    renderCharts()
-    chart?.resize()
-  }, 150)
+  const narrow = el.clientWidth < 600
+  const months = monthRows.value.map(row => t(`${row.month}月`))
+  const profits = months.map((_, i) => allRows.value.reduce((acc, row) => acc + row[`m${i + 1}`], 0))
+  let sum = 0
+  const cumulative = profits.map(v => (sum += v))
+  const high = Math.max(...profits)
+  const low = Math.min(...profits)
+  const gain = '#118675'
+  const loss = '#C65454'
+  const blue = '#4878C9'
+  const color = (v: number) => v < 0 ? loss : v > 0 ? gain : '#8398AF'
+  // ECharts 的相对渐变以折线本身的包围盒为基准。
+  const zero = high / (high - low || 1)
+  const stroke = low === high ? color(low) : low >= 0 ? gain : high <= 0 ? loss :
+    new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+      { offset: 0, color: gain }, { offset: zero, color: gain },
+      { offset: zero, color: loss }, { offset: 1, color: loss }
+    ])
+  const split = Math.round(el.clientHeight * 0.56)
+  const plots = [
+    { name: t('月度盈利'), top: 0, bottom: split - 36, color: color(high || low) },
+    { name: t('累计利润走势'), top: split, bottom: el.clientHeight - 26, color: blue }
+  ]
+  const point = (v: number) => ({
+    value: v,
+    itemStyle: { color: color(v) },
+    label: {
+      show: high !== low && v !== 0 && (v === high || v === low) && profits.indexOf(v) === profits.lastIndexOf(v),
+      position: v === low ? 'bottom' : 'top',
+      distance: 4, formatter: fmtCompact(v), fontWeight: 600, color: color(v),
+      backgroundColor: '#fff', padding: [1, 3], borderRadius: 3
+    }
+  })
+  chart.setOption({
+    animationDuration: 360,
+    grid: plots.map(p => ({
+      left: narrow ? 44 : 60, right: narrow ? 20 : 32,
+      top: p.top + 42, height: p.bottom - p.top - 42
+    })),
+    legend: plots.map(p => ({
+      top: p.top, left: 0, data: [p.name], itemWidth: 22, itemHeight: 10,
+      textStyle: { color: '#213953', fontSize: 14, fontWeight: 600 }
+    })),
+    title: plots.map(p => ({
+      top: p.top + 1, right: 0, text: narrow ? 'Rp' : `${t('点击查看明细')}   ·   ${t('单位：Rp')}`,
+      textStyle: { color: '#667B93', fontSize: 11, fontWeight: 400 }
+    })),
+    axisPointer: { link: [{ xAxisIndex: 'all' }] },
+    tooltip: {
+      trigger: 'axis', confine: true, backgroundColor: '#203750', borderWidth: 0,
+      padding: [10, 14], textStyle: { color: '#fff', fontSize: 12, lineHeight: 21 },
+      axisPointer: { type: 'line', lineStyle: { color: '#8FA9C3', type: 'dashed' } },
+      formatter: (params: { dataIndex: number }[]) => {
+        const i = params[0]?.dataIndex
+        if (i == null) return ''
+        const amount = (v: number) => v ? fmtRp(v) : 'Rp 0'
+        return `<b>${months[i]}</b><br/>${t('利润')}　${amount(profits[i])}<br/>${t('累计利润')}　${amount(cumulative[i])}`
+      }
+    },
+    xAxis: plots.map((_, gridIndex) => ({
+      gridIndex, type: 'category', boundaryGap: true, data: months,
+      axisLine: { onZero: false, lineStyle: { color: '#DCE5EF' } },
+      axisTick: { show: false },
+      axisLabel: { interval: narrow ? 1 : 0, color: '#5F748D', margin: 10, fontSize: 12 }
+    })),
+    yAxis: plots.map((_, gridIndex) => ({
+      gridIndex, type: 'value', splitNumber: gridIndex === 0 ? 4 : 3,
+      boundaryGap: gridIndex === 0 ? ['12%', '8%'] : [0, 0],
+      axisLabel: { formatter: fmtCompact, color: '#667B93', fontSize: 11, hideOverlap: true },
+      splitLine: { lineStyle: { color: '#E3EAF1', type: 'dashed' } }
+    })),
+    series: [
+      {
+        name: plots[0].name, type: 'line', data: profits.map(point), smooth: 0.2, smoothMonotone: 'x',
+        symbol: 'circle', symbolSize: 8, showAllSymbol: true,
+        itemStyle: { color: plots[0].color, borderWidth: 2, borderColor: '#fff' },
+        lineStyle: { width: 2.8, color: stroke },
+        markLine: {
+          silent: true, symbol: 'none', data: [{ yAxis: 0 }], label: { show: false },
+          lineStyle: { type: 'solid', color: '#A6B6C7', width: 1 }, z: 1
+        }
+      },
+      {
+        name: plots[1].name, type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: cumulative,
+        smooth: 0.2, smoothMonotone: 'x', symbol: 'circle', symbolSize: 7, showAllSymbol: true,
+        itemStyle: { color: blue, borderWidth: 2, borderColor: '#fff' },
+        lineStyle: { width: 2.5 }, areaStyle: { color: areaGrad(blue) }
+      }
+    ]
+  }, true)
 }
 
 onMounted(() => {
-  init().then(() => nextTick(() => { renderCharts(); observeCharts() }))
-  window.addEventListener('resize', onResize)
+  init()
+  // 包括由父页切换收支域、侧栏收起和视图切换引起的尺寸变化。
+  chartRo = new ResizeObserver(renderCharts)
+  if (chartRef.value) chartRo.observe(chartRef.value)
 })
 onBeforeUnmount(() => {
-  window.removeEventListener('resize', onResize)
-  chartRo?.disconnect(); chartRo = null
-  chart?.dispose(); chart = null
+  chartRo?.disconnect()
+  chart?.dispose()
+  chart = null
 })
+watch([monthSums, locale], renderCharts, { flush: 'post' })
 
-// 全量数据变化后重绘图表
-watch(() => allRows.value, () => nextTick(renderCharts))
 // 同页路由 query 变化（浏览器前进/后退携带不同年份/项目）：重新选中并加载
 watch(() => route.query, () => {
   if (props.embedded) return
@@ -862,24 +858,6 @@ watch(() => [props.initialYear, props.initialProjectId] as const, ([y, p]) => {
   if (np !== projectId.value) projectId.value = np
   loadData()
 })
-// 切换视图标签：图表页首次挂载后初始化/重绘并 resize（隐藏容器尺寸为 0）
-watch(activeView, () => nextTick(() => {
-  if (activeView.value === 'charts') renderCharts()
-  chart?.resize()
-  // 过渡动画等布局晚稳定时再补一次 resize，保证任何时机切到图表都有图
-  requestAnimationFrame(() => { chart?.resize() })
-}))
-// 图表容器尺寸监听：容器从隐藏到可见/视口变化时自动 resize，避免 0 尺寸实例留白
-let chartRo: ResizeObserver | null = null
-const observeCharts = () => {
-  if (chartRo || typeof ResizeObserver === 'undefined') return
-  chartRo = new ResizeObserver(() => { chart?.resize() })
-  if (chartRef.value) chartRo.observe(chartRef.value)
-  // 合并页域切换隐藏→可见时看板卡片尺寸 0→实际，触发图表 resize
-  const cardEl = tableCardRef.value?.$el as HTMLElement | undefined
-  if (cardEl) chartRo.observe(cardEl)
-}
-
 // 合并页模式：工具栏上移到父级 Summary 单行，暴露刷新/导出/视图状态供父级控件驱动
 defineExpose({ refresh: loadData, exportExcel: handleExport, activeView, exporting })
 </script>
@@ -997,719 +975,281 @@ defineExpose({ refresh: loadData, exportExcel: handleExport, activeView, exporti
   }
 }
 
-/* 视图页头部隐藏：切换由筛选行切换器驱动，保留 pane 懒挂载/保活生命周期 */
-.view-tabs--headless :deep(.el-tabs__header) {
-  display: none;
-}
-
-.table-card {
-  position: relative;
-}
-
-.chart-card {
-  margin-bottom: 16px;
-}
-
-.chart-card :deep(.el-card__body) {
-  padding: 12px 16px 8px;
-}
-
-.chart-head {
+.profit-report {
+  --ink: #1b334d;
+  --muted: #647991;
+  --rule: #e1e9f1;
+  --gain: #118675;
+  --loss: #c65454;
+  --blue: #4878c9;
+  --amber: #d49a54;
+  --gutter: clamp(12px, 1.1vw, 22px);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
   display: flex;
-  align-items: baseline;
-  gap: 10px;
-  margin-bottom: 4px;
+  flex-direction: column;
+  flex: 1;
 }
-
-.chart-title {
-  font-size: 15px;
-  font-weight: 700;
-  color: #0958D9;
-  border-left: 3px solid #10B5A5;
-  padding-left: 8px;
-}
-
-.chart-sub {
-  font-size: 12px;
-  color: var(--color-text-secondary, #5A6A85);
-}
-
-.chart-box {
-  width: 100%;
-}
-
-/* 折线图容器：桌面 430px，窄屏压缩高度避免单图占满整屏 */
-.chart-box--line {
-  height: 430px;
-}
-
-@media (max-width: 640px) {
-  .chart-box--line {
-    height: 320px;
-  }
-}
-
-.table-card :deep(.el-card__body) {
-  padding: 16px;
-}
-
-/* ===== 报告头 + 指标带：年度财报版式，琥珀主调（与收入汇总同构） ===== */
-.report-band {
+.profit-report :deep(.el-card__body) {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
+  flex: 1;
+  padding: 12px var(--gutter);
+  box-sizing: border-box;
 }
-
-.report-title {
-  display: inline-flex;
+.report-band, .report-title, .report-meta, .panel-head, .legend, .cum-head, .group-head {
+  display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 15px;
-  font-weight: 700;
-  color: #0F2440;
-  letter-spacing: 0.01em;
+  gap: 10px;
 }
-
-.report-bar {
-  width: 4px;
-  height: 16px;
-  border-radius: 2px;
-  background: linear-gradient(180deg, #D97706, #B45309);
-}
-
-.report-year {
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: #FFF7E6;
-  color: #92400E;
-  font-size: 11px;
-  font-weight: 700;
-  font-family: 'HE Num Condensed', Arial, sans-serif;
-}
-
-.report-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
+.report-band { justify-content: space-between; flex-wrap: wrap; }
+.report-title { font-size: 16px; font-weight: 700; gap: 7px; }
+.report-title .el-icon, .report-year { color: var(--blue); }
+.report-year { font-size: 13px; background: #edf3fd; padding: 2px 7px; border-radius: 5px; }
+.report-meta, .panel-hint, .cum-sub, .cash-note { color: var(--muted); font-size: 12px; }
 .meta-chip {
-  padding: 2px 10px;
-  border: 1px solid #EAD9BE;
-  border-radius: 999px;
-  background: #FDFAF3;
-  color: #7A5A2E;
-  font-size: 11px;
+  max-width: 34cqw;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding-right: 10px;
+  border-right: 1px solid #ccd7e3;
   font-weight: 600;
+  color: var(--ink);
 }
 
-.meta-note {
-  color: #8A94A6;
-  font-size: 11px;
-}
-
+/* 同一指标带用于两种视图，给三个金额列留出更宽的空间。 */
 .kpi-band {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-  margin-bottom: 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, .68fr);
+  padding: clamp(10px, 1.6vh, 20px) 0;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: #f6f9fc;
 }
-
 .kpi-tile {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  padding: 12px 14px;
-  border: 1px solid #E4E9F2;
-  border-radius: 12px;
-  background: linear-gradient(160deg, #ffffff 55%, var(--tcs));
-  box-shadow: 0 1px 2px rgba(15, 36, 64, 0.04);
-  transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
-  animation: kpiIn 0.45s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  position: relative;
+  padding: 0 clamp(10px, 1.55cqw, 28px);
 }
-
-.kpi-tile:hover {
-  transform: translateY(-2px);
-  border-color: var(--tc);
-  box-shadow: 0 8px 20px rgba(15, 36, 64, 0.1);
-}
-
-@keyframes kpiIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.kpi-ico {
-  flex: none;
+.kpi-tile + .kpi-tile { border-left: 1px solid #dbe5ef; }
+.kpi-ico, .stat-ico {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  background: var(--tcs);
   color: var(--tc);
+  background: var(--tcs);
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
 }
-
-.kpi-main {
-  flex: 1;
-  min-width: 0;
-}
-
-/* 指标卡标签限定在 .kpi-tile 内，避免与表体指标栈 .kpi-label 同名串扰 */
-.kpi-tile .kpi-label {
-  font-size: 11px;
-  font-weight: 600;
-  color: #64748B;
-  letter-spacing: 0.02em;
-}
-
+.kpi-ico { position: absolute; top: -2px; right: var(--gutter); }
+.kpi-label, .stat-label { color: #435b74; font-size: 13px; font-weight: 600; }
 .kpi-num {
-  margin-top: 2px;
-  font-size: 19px;
-  font-weight: 700;
-  line-height: 1.15;
-  color: #0F2440;
-  font-family: 'HE Num Condensed', Arial, 'Liberation Sans', 'Helvetica Neue', sans-serif;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font: 700 clamp(16px, 1.85cqw, 26px)/1.35 Arial, sans-serif;
+  margin: 4px 0 2px;
+  overflow-wrap: anywhere;
 }
+.profit .kpi-num, .margin .kpi-num { color: var(--gain); }
+.profit-report .neg, .profit-report .neg-text { color: var(--loss); }
+.kpi-sub, .stat-sub { font-size: 12px; color: var(--muted); }
+.kpi-track { height: 4px; background: #dce5ef; border-radius: 6px; margin-top: 3px; }
+.kpi-track i { display: block; background: var(--gain); height: 100%; border-radius: inherit; }
 
-.kpi-num.neg {
-  color: #C00000;
-}
-
-.kpi-sub {
-  margin-top: 2px;
-  font-size: 10.5px;
-  color: #8A94A6;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.kpi-track {
-  margin-top: 6px;
-  height: 4px;
-  border-radius: 2px;
-  background: #EDF1F7;
-  overflow: hidden;
-}
-
-.kpi-track i {
-  display: block;
-  height: 100%;
-  border-radius: 2px;
-  background: var(--tc);
-  transition: width 0.6s cubic-bezier(0.2, 0.7, 0.3, 1);
-}
-
-@media (max-width: 1100px) {
-  .kpi-band { grid-template-columns: repeat(2, 1fr); }
-}
-
-/* ===== 盈利看板：月度盈亏全景 + 累计利润走势 + 资金口径，琥珀主调（与收入看板同构） ===== */
 .viz-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 330px;
+  grid-template-columns: minmax(0, 1fr) clamp(332px, 33%, 500px);
   gap: 12px;
-  align-items: stretch;
+  flex: 1;
 }
-
 .viz-panel {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 14px 16px;
-  border: 1px solid #E4E9F2;
-  border-radius: 12px;
-  background: linear-gradient(170deg, #ffffff 60%, #FFFBF4);
-  box-shadow: 0 1px 2px rgba(15, 36, 64, 0.04);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: var(--gutter);
 }
-
-.panel-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 10px;
-}
-
-.panel-title {
-  padding-left: 8px;
-  border-left: 3px solid #D97706;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.2;
-  color: #0F2440;
-  letter-spacing: 0.01em;
-}
-
-.legend {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  font-weight: 600;
-  color: #64748B;
-}
-
-.dot {
-  display: inline-block;
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 3px;
-}
-
-.legend .dot:not(:first-child) { margin-left: 6px; }
-
-.d-pos { background: #16A34A; }
-.d-neg { background: #C00000; }
-.d-inc { background: #0D9488; }
-.d-cost { background: #D97706; }
-.d-dep { background: #D97706; }
-.d-direct { background: #2563EB; }
-
-.panel-hint {
-  margin-left: auto;
-  padding: 2px 8px;
-  border: 1px dashed #EAD9BE;
-  border-radius: 999px;
-  background: #FDFAF3;
-  font-size: 10.5px;
-  color: #8A94A6;
-}
-
-/* 盈亏模式切换：琥珀滑块双档（利润 / 收支对比） */
-.mode-switch {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  flex: none;
-  padding: 2px;
-  border: 1px solid #EAD9BE;
-  border-radius: 8px;
-  background: #FFF7E6;
-}
-
-.mode-thumb {
-  position: absolute;
-  top: 2px;
-  bottom: 2px;
-  left: 2px;
-  width: calc(50% - 2px);
-  border-radius: 6px;
-  background: linear-gradient(135deg, #D97706, #B45309);
-  box-shadow: 0 2px 5px rgba(217, 119, 6, 0.35);
-  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.mode-thumb.is-compare { transform: translateX(100%); }
-
+.chart-card { flex: 1; position: relative; min-height: 370px; }
+.chart-box { position: absolute; inset: 10px var(--gutter); }
+.panel-head { flex-wrap: wrap; gap: 8px 16px; }
+.panel-title, .cum-title, .group-head { font-size: 14px; font-weight: 700; }
+.panel-hint, .cum-sub, .group-n { margin-left: auto; }
+.mode-switch { display: flex; border-radius: 7px; background: #eef3f8; padding: 3px; }
 .mode-item {
-  position: relative;
-  z-index: 1;
-  padding: 4px 14px;
   border: 0;
+  border-radius: 5px;
   background: transparent;
-  border-radius: 6px;
-  font-family: inherit;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #92400E;
+  color: #526983;
+  padding: 5px 14px;
+  font-size: 12px; font-weight: 600; line-height: 1.3;
   cursor: pointer;
-  transition: color 0.2s;
 }
+.mode-item.active { color: #1e599b; background: white; box-shadow: 0 1px 4px #163a6526; }
+.legend { gap: 5px; color: #526983; font-size: 12px; margin-left: auto; }
+.legend .dot + .dot { margin-left: 8px; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; }
+.d-pos { background: var(--gain); }
+.d-neg { background: var(--loss); }
+.d-inc, .d-direct, .seg-direct { background: var(--blue); }
+.d-cost, .d-dep, .seg-dep { background: var(--amber); }
 
-.mode-item:hover { color: #B45309; }
-
-.mode-item.active,
-.mode-item.active:hover { color: #ffffff; }
-
-.mode-item:focus-visible {
-  outline: 2px solid #D97706;
-  outline-offset: 1px;
-}
-
-/* 盈亏绘图区：底部留月份标签带；利润模式零轴虚线跨柱 */
+/* 标签留在绘图区外的上下边距内，零轴随刻度一起定位。 */
 .p-chart {
   position: relative;
-  height: 264px;
-  margin: 6px 4px 0 40px;
+  flex: 1;
+  min-height: 155px;
+  margin: 35px 0 52px 46px;
+  container-type: inline-size;
 }
-
-.m-grid,
-.zero-line,
-.p-cols {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: 22px;
-}
-
-.grid-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  border-top: 1px dashed #E4E9F2;
-}
-
+.m-grid, .p-cols, .p-bars { position: absolute; inset: 0; }
+.grid-line { position: absolute; inset-inline: 0; border-top: 1px dashed var(--rule); }
 .grid-line span {
   position: absolute;
-  left: -40px;
-  top: -7px;
-  width: 34px;
-  text-align: right;
-  font-size: 9.5px;
-  color: #8A94A6;
-  font-family: 'HE Num Condensed', Arial, sans-serif;
-}
-
-.zero-line {
-  border-top: 2px dashed #94A3B8;
-  z-index: 2;
-  pointer-events: none;
-}
-
-.zero-line span {
-  position: absolute;
-  left: -40px;
   top: -8px;
-  width: 34px;
+  left: -46px;
+  width: 38px;
   text-align: right;
-  font-size: 9.5px;
-  font-weight: 700;
-  color: #64748B;
-  font-family: 'HE Num Condensed', Arial, sans-serif;
+  font: 11px/16px Arial, sans-serif;
+  color: var(--muted);
 }
-
-.p-cols {
-  display: grid;
-  /* minmax(0,1fr)：与收入看板同构，防窄屏网格被 min-content 撑宽 */
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 4px;
-}
-
-.p-col {
-  position: relative;
-  border-radius: 8px 8px 0 0;
-  cursor: pointer;
-  outline: none;
-  transition: background 0.15s;
-}
-
-.p-col:hover,
-.p-col:focus-visible { background: rgba(217, 119, 6, 0.07); }
-
-.p-bars {
-  position: relative;
-  height: 100%;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 3px;
-}
-
+.zero-line { border-top: 1px solid #9dadbe; }
+.p-cols { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.p-col { position: relative; cursor: pointer; border-radius: 6px; }
+.p-col:hover, .p-col:focus-visible { background: #4479bb0d; }
 .bar {
+  position: absolute;
+  width: min(28%, 25px);
   border-radius: 4px 4px 0 0;
-  transition: height 0.6s cubic-bezier(0.2, 0.7, 0.3, 1), bottom 0.6s cubic-bezier(0.2, 0.7, 0.3, 1), filter 0.15s;
 }
-
-/* 利润 diverging 柱：绝对定位跨零轴，正绿负红 */
 .bar-profit {
-  position: absolute;
+  width: min(48%, 40px);
   left: 50%;
   transform: translateX(-50%);
-  width: 16px;
-  max-width: 56%;
-  border-radius: 4px;
-  background: linear-gradient(180deg, #34D399, #16A34A);
+  background: linear-gradient(#39b39d, #209780);
 }
-
-.bar-profit.is-neg { background: linear-gradient(0deg, #F87171, #C00000); }
-
-.bar-inc { width: 13px; max-width: 38%; background: linear-gradient(180deg, #2DD4BF, #0D9488); }
-.bar-cost { width: 13px; max-width: 38%; background: linear-gradient(180deg, #FBBF24, #D97706); }
-.p-col:hover .bar { filter: brightness(1.08); }
-
-/* 柱顶/柱底直标：缩略金额，负值红字 */
-.p-val {
+.bar-profit.is-neg { border-radius: 0 0 4px 4px; background: linear-gradient(#ce6363, #e68b82); }
+.bar-inc { right: calc(50% + 1px); background: #608bd3; }
+.bar-cost { left: calc(50% + 1px); background: #e2ab67; }
+.p-val, .m-label {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 9.5px;
-  font-weight: 700;
-  color: #15803D;
   white-space: nowrap;
-  pointer-events: none;
-  font-family: 'HE Num Condensed', Arial, sans-serif;
+  font-size: clamp(10px, 1.85cqw, 13px);
+  line-height: 16px;
+  color: #536c84;
 }
-
-.p-val.neg-text { color: #C00000; }
-
-/* 柱内胶囊直标：柱端贴边时外侧标签会压月份标签，改实心胶囊置柱内保证可读 */
-.p-val.is-inside {
-  padding: 1px 4px;
-  border-radius: 5px;
-  background: #16A34A;
-  color: #ffffff;
-  box-shadow: 0 1px 3px rgba(15, 36, 64, 0.25);
-}
-
-.p-val.is-inside.neg-text {
-  background: #C00000;
-  color: #ffffff;
-}
-
-.m-label {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  margin-top: 6px;
-  text-align: center;
-  font-size: 10.5px;
-  font-weight: 600;
-  color: #64748B;
-  font-family: 'HE Num Condensed', Arial, sans-serif;
-}
-
-.m-label.neg-text { color: #C00000; }
-
-/* 悬停明细卡：深墨蓝底白字，边缘列自动收边防溢出 */
+.p-val { font-family: Arial, sans-serif; margin-bottom: 4px; font-weight: 600; color: #087866; }
+.p-val.neg-text { margin-bottom: -20px; }
+.p-val.is-zero { color: #8597ac; font-weight: 400; }
+.m-label { bottom: -43px; }
 .m-tip {
   position: absolute;
-  bottom: calc(100% + 6px);
+  bottom: calc(100% + 24px);
   left: 50%;
-  transform: translateX(-50%) translateY(4px);
-  z-index: 6;
-  display: flex;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: none;
   flex-direction: column;
-  gap: 3px;
+  gap: 5px;
   width: max-content;
-  max-width: 220px;
-  padding: 8px 10px;
+  padding: 10px 14px;
   border-radius: 8px;
-  background: #0F2440;
-  box-shadow: 0 8px 20px rgba(15, 36, 64, 0.28);
-  font-size: 10.5px;
-  color: #E2E8F0;
-  opacity: 0;
-  visibility: hidden;
+  background: #203750;
+  box-shadow: 0 6px 18px #172e4726;
+  color: #fff;
+  font-size: 12px;
   pointer-events: none;
-  transition: opacity 0.15s, transform 0.15s, visibility 0.15s;
 }
+.m-tip span { display: flex; align-items: center; gap: 6px; }
+.tip-neg { color: #ffbcb8; }
+.p-col:hover .m-tip, .p-col:focus-visible .m-tip { display: flex; }
+.p-col:nth-child(-n+3) .m-tip { left: 0; transform: none; }
+.p-col:nth-child(n+10) .m-tip { left: auto; right: 0; transform: none; }
 
-.m-tip b { font-size: 11px; color: #ffffff; }
-.m-tip span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-.m-tip .tip-neg { color: #FCA5A5; }
+.cum-strip { padding-top: 12px; border-top: 1px solid var(--rule); }
+.cum-val { color: var(--blue); font: 700 15px Arial, sans-serif; }
+.cum-svg { display: block; width: calc(100% - 46px); height: clamp(52px, 8vh, 120px); margin: 10px 0 0 46px; }
+.cum-line, .cum-zero { vector-effect: non-scaling-stroke; fill: none; }
+.cum-line { stroke: var(--blue); stroke-width: 2; stroke-linejoin: round; }
+.cum-zero { stroke: #b8c7d8; stroke-dasharray: 4 4; }
+.cum-area { fill: #4878c91a; }
+.cum-line.is-neg { stroke: var(--loss); }
+.cum-area.is-neg { fill: #c654541a; }
 
-.p-col:hover .m-tip,
-.p-col:focus-visible .m-tip {
-  opacity: 1;
-  visibility: visible;
-  transform: translateX(-50%) translateY(0);
-}
-
-.p-col:nth-child(-n+2) .m-tip { left: 0; transform: translateY(4px); }
-.p-col:nth-child(-n+2):hover .m-tip,
-.p-col:nth-child(-n+2):focus-visible .m-tip { transform: translateY(0); }
-.p-col:nth-child(n+11) .m-tip { left: auto; right: 0; transform: translateY(4px); }
-.p-col:nth-child(n+11):hover .m-tip,
-.p-col:nth-child(n+11):focus-visible .m-tip { transform: translateY(0); }
-
-/* 累计利润走势带：含零线，正绿负红 */
-.cum-strip {
-  margin-top: 14px;
-  padding-top: 10px;
-  border-top: 1px solid #E4E9F2;
-}
-
-.cum-head {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  margin-bottom: 4px;
-}
-
-.cum-title { font-size: 11px; font-weight: 700; color: #33415C; }
-.cum-val { font-size: 14px; font-weight: 700; color: #16A34A; font-family: 'HE Num Condensed', Arial, sans-serif; }
-.cum-val.neg-text { color: #C00000; }
-.cum-sub { margin-left: auto; font-size: 10.5px; color: #8A94A6; font-family: 'HE Num Condensed', Arial, sans-serif; }
-
-.cum-svg { display: block; width: 100%; height: 56px; }
-.cum-zero { stroke: #94A3B8; stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
-.cum-area { fill: rgba(22, 163, 74, 0.14); }
-.cum-area.is-neg { fill: rgba(192, 0, 0, 0.12); }
-.cum-line { fill: none; stroke: #16A34A; stroke-width: 1.6; vector-effect: non-scaling-stroke; }
-.cum-line.is-neg { stroke: #C00000; }
-
-/* ===== 资金口径面板：四指标栈 + 成本结构堆叠条 ===== */
-.stat-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.stat-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
-  border: 1px solid #E4E9F2;
-  border-radius: 10px;
-  background: linear-gradient(160deg, #ffffff 55%, var(--tcs));
-  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
-}
-
-.stat-row:hover {
-  transform: translateY(-1px);
-  border-color: var(--tc);
-  box-shadow: 0 6px 16px rgba(15, 36, 64, 0.08);
-}
-
-.stat-ico {
-  flex: none;
+/* 资金口径的说明行独占一行，金额始终靠右对齐。 */
+.stat-stack { display: grid; flex: 1; grid-template-rows: repeat(4,auto); }
+.cash-row {
   display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: var(--tcs);
-  color: var(--tc);
-}
-
-.stat-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.stat-label {
-  font-size: 11.5px;
-  font-weight: 700;
-  line-height: 1.3;
-  color: #33415C;
-}
-
-.stat-sub {
-  font-size: 10px;
-  line-height: 1.35;
-  color: #8A94A6;
-}
-
-.stat-val {
-  flex: none;
-  font-size: 15px;
-  font-weight: 700;
-  color: #0F2440;
-  white-space: nowrap;
-  font-family: 'HE Num Condensed', Arial, 'Liberation Sans', 'Helvetica Neue', sans-serif;
-}
-
-.stat-val.neg { color: #C00000; }
-
-.group-head {
-  display: flex;
+  grid-template-columns: auto 1fr auto;
+  align-content: center;
   align-items: center;
-  justify-content: space-between;
-  margin: 12px 0 6px;
-  padding-top: 10px;
-  border-top: 1px solid #E4E9F2;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #33415C;
+  gap: 3px 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid #eaf0f5;
 }
+.stat-ico { grid-row: 1 / 3; }
+.stat-main { display: contents; }
+.stat-sub { grid-column: 2 / -1; grid-row: 2; }
+.stat-val { font: 700 clamp(13px, 1.25cqw, 18px) Arial, sans-serif; white-space: nowrap; }
+.group-head { margin: 14px 0 10px; }
+.group-n { color: var(--muted); font-size: 12px; }
+.cost-bar { height: 9px; border-radius: 6px; background: var(--rule); display: flex; overflow: hidden; }
+.cost-legend { display: grid; gap: 7px; margin: 12px 0; }
+.cost-legend span { display: flex; align-items: center; gap: 7px; font-size: 12px; color: #526983; }
+.cost-legend b { margin-left: auto; color: var(--ink); font-family: Arial, sans-serif; }
+.cash-note { margin: 0; line-height: 1.5; }
 
-.group-n {
-  padding: 0 8px;
-  border-radius: 999px;
-  background: #FFF7E6;
-  color: #92400E;
-  font-size: 10.5px;
-  font-weight: 700;
-  line-height: 16px;
-  font-family: 'HE Num Condensed', Arial, sans-serif;
+@media (max-height: 800px) {
+  .profit-report :deep(.el-card__body) { gap: 9px; padding-block: 9px; }
+  .kpi-band { padding-block: 8px; }
+  .viz-panel { padding-block: 12px; }
+  .cash-row { padding-block: 6px; }
+  .chart-card { min-height: 320px; }
+  .p-chart { min-height: 130px; margin-block: 28px 46px; }
+  .cum-strip { padding-top: 8px; }
+  .cum-svg { height: 46px; margin-top: 6px; }
+  .group-head { margin: 9px 0 7px; }
+  .cost-legend { margin: 8px 0; }
+  .cash-note { font-size: 11px; }
 }
-
-.cost-bar {
-  display: flex;
-  height: 14px;
-  border-radius: 7px;
-  overflow: hidden;
-  background: #EDF1F7;
+@container (max-width: 1160px) {
+  .stat-ico { display: none; }
+  .cash-row { grid-template-columns: 1fr auto; }
+  .stat-sub { grid-column: 1 / -1; }
 }
-
-.cost-bar i {
-  display: block;
-  height: 100%;
-  transition: width 0.6s cubic-bezier(0.2, 0.7, 0.3, 1);
+@container (max-width: 1000px) {
+  .pnl-panel .panel-hint { display: none; }
 }
-
-.seg-dep { background: linear-gradient(90deg, #F59E0B, #D97706); }
-.seg-direct { background: linear-gradient(90deg, #60A5FA, #2563EB); }
-
-.cost-legend {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 8px;
-  font-size: 10.5px;
-  color: #64748B;
+@container (max-width: 980px) {
+  .viz-grid { grid-template-columns: minmax(0, 1fr) 295px; }
+  .kpi-ico { display: none; }
+  .kpi-num { font-size: 1.93cqw; }
+  .kpi-sub, .stat-sub, .cash-note { font-size: 11px; }
+  .stat-label { font-size: 12px; }
+  .pnl-panel .panel-head { gap: 8px; }
+  .mode-item { padding-inline: 9px; }
+  .stat-val { font-size: 12px; }
 }
-
-.cost-legend span { display: flex; align-items: center; gap: 6px; }
-
-.cash-note {
-  margin: 10px 0 0;
-  padding: 8px 10px;
-  border: 1px dashed #EAD9BE;
-  border-radius: 8px;
-  background: #FDFAF3;
-  font-size: 10.5px;
-  line-height: 1.5;
-  color: #92400E;
-}
-
-@media (max-width: 1100px) {
+@container (max-width: 730px) {
   .viz-grid { grid-template-columns: 1fr; }
+  .stat-stack { grid-template-rows: auto; }
 }
-
-@media (max-width: 640px) {
-  .kpi-band { grid-template-columns: 1fr; }
-  .p-chart { height: 210px; margin-left: 30px; }
-  .grid-line span { left: -30px; width: 26px; font-size: 8.5px; }
-  .zero-line span { left: -30px; width: 26px; font-size: 8.5px; }
-  .bar-profit { width: 10px; }
-  .bar-inc,
-  .bar-cost { width: 8px; }
-  .p-val { font-size: 8px; }
-  /* 窄屏列宽仅 ~19px，相邻月直标横向粘连：偶数月直标垂直错行避让（负值下移/正值上移，柱内胶囊不受影响） */
-  .p-col:nth-child(even) .p-val.neg-text:not(.is-inside) { transform: translateX(-50%) translateY(11px); }
-  .p-col:nth-child(even) .p-val:not(.neg-text):not(.is-inside) { transform: translateX(-50%) translateY(-11px); }
-  /* 窄屏列宽 ~19px：月份标签缩字号禁换行；累计头/资金行改换行布局防竖排单字 */
-  .m-label { font-size: 8px; white-space: nowrap; }
-  /* 窄屏隔月标轴（偶数月可见）：与收入看板同策略 */
-  .p-col:nth-child(odd) .m-label { visibility: hidden; }
-  .cum-head { flex-wrap: wrap; row-gap: 2px; }
-  .cum-title,
-  .cum-val { flex: none; }
-  .cum-sub { margin-left: 0; flex-basis: 100%; }
-  .stat-row { flex-wrap: wrap; row-gap: 4px; }
-  .stat-val { flex-basis: 100%; text-align: right; }
-  .m-tip { display: none; }
-  .panel-hint { display: none; }
+@container (max-width: 740px) {
+  .kpi-band { grid-template-columns: repeat(2, minmax(0,1fr)); row-gap: 12px; }
+  .kpi-num { font-size: clamp(13px, 3.2cqw, 18px); }
+  .kpi-ico, .meta-note, .cum-sub { display: none; }
+  .meta-chip { border: 0; }
+  .panel-head, .cum-head { flex-wrap: wrap; gap: 8px; }
 }
-
+@container (max-width: 450px) {
+  .p-val { font: 600 9px/15px 'HE Num Condensed', Arial, sans-serif; }
+}
+@container (max-width: 328px) {
+  .p-val, .p-col:nth-child(odd) .m-label { display: none; }
+  .m-tip { font-size: 10px; padding: 6px; }
+}
 /* 设备编码（下钻弹窗）：完整展示，长编码自动换行零截断 */
 .eq-code {
   font-size: 10px;

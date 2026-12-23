@@ -1,0 +1,17 @@
+[Unit]
+Description=Heavy Equipment System v1.0.7
+After=network.target mysql.service mysqld.service
+
+[Service]
+Type=simple
+User=@USER@
+WorkingDirectory=/opt/heavy-equipment-system/backend
+Environment=TZ=Asia/Shanghai
+ExecStart=@NODE@ dist/server.js
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

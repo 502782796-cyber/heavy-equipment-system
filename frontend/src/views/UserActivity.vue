@@ -43,7 +43,7 @@
         <span class="scope-note" :title="$t('在线状态为当前状态，其余指标按统计周期汇总')">{{ $t('在线状态为当前状态，其余指标按统计周期汇总') }}</span>
       </div>
       <div ref="tableWrap" class="table-wrap">
-        <el-table border :data="pagedUsers" v-loading="loading" stripe size="small" :height="tableHeight" row-key="key" class="compact-table" @sort-change="changeSort">
+        <AdaptiveTable border :data="pagedUsers" v-loading="loading" stripe size="small" :height="tableHeight" row-key="key" class="compact-table" @sort-change="changeSort">
           <el-table-column :label="$t('用户')" min-width="130" fixed="left" show-overflow-tooltip>
             <template #default="{ row }">
               <span class="user-name">{{ row.name }}</span><span class="account-text">{{ row.account }}</span>
@@ -77,7 +77,7 @@
           <el-table-column :label="$t('操作')" :width="colW.action" align="center" fixed="right">
             <template #default="{ row }"><el-button link size="small" type="primary" @click="openSessions(row)">{{ $t('登录记录') }}</el-button></template>
           </el-table-column>
-        </el-table>
+        </AdaptiveTable>
       </div>
       <div class="pagination-container">
         <el-pagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10, 20, 50, 100]"
@@ -87,7 +87,7 @@
 
     <el-dialog v-model="sessionVisible" :title="`${selectedUser?.name || ''} · ${$t('登录记录')}`" width="90%" class="session-dialog">
       <div class="session-range">{{ $t('统计周期') }}：{{ appliedRange[0] }} {{ $t('至') }} {{ appliedRange[1] }}</div>
-      <el-table border :data="sessions" v-loading="sessionLoading" stripe size="small" class="compact-table" :height="sessionTableHeight">
+      <AdaptiveTable border :data="sessions" v-loading="sessionLoading" stripe size="small" class="compact-table" :height="sessionTableHeight">
         <el-table-column :label="$t('登录时间')" width="170">
           <template #default="{ row }">{{ fmt(row.login_at) }}<el-tooltip v-if="!row.is_login" :content="$t('旧令牌从首次观测开始记录，不计为新登录')">
             <el-icon class="help-icon"><QuestionFilled /></el-icon></el-tooltip></template>
@@ -101,7 +101,7 @@
         <el-table-column prop="request_count" :label="$t('接口调用次数')" min-width="140" align="center" />
         <el-table-column prop="ip_address" label="IP" width="145" show-overflow-tooltip />
         <el-table-column prop="user_agent" :label="$t('浏览器信息')" min-width="220" show-overflow-tooltip />
-      </el-table>
+      </AdaptiveTable>
       <div class="pagination-container">
         <el-pagination v-model:current-page="sessionPage" :page-size="10" :total="sessionTotal"
           layout="total, prev, pager, next" background @current-change="loadSessions" />
@@ -111,6 +111,7 @@
 </template>
 
 <script setup lang="ts">
+import AdaptiveTable from '../components/AdaptiveTable.vue'
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'

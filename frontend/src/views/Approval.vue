@@ -65,7 +65,7 @@
             </el-form-item>
           </el-form>
         </div>
-        <el-table border :data="myRequests" v-loading="myLoading" stripe :header-cell-style="tableHeaderStyle">
+        <AdaptiveTable border :data="myRequests" v-loading="myLoading" stripe :header-cell-style="tableHeaderStyle">
           <el-table-column :label="$t('单号')" :width="W(170, 170, 170)">
             <template #default="{ row }">
               <el-button link type="primary" class="req-no" @click="viewDetail(row)">{{ row.request_no }}</el-button>
@@ -111,7 +111,7 @@
               <el-button link type="primary" @click="viewDetail(row)">{{ $t('详情') }}</el-button>
             </template>
           </el-table-column>
-        </el-table>
+        </AdaptiveTable>
         <div class="pagination-container" v-if="myTotal > 0">
           <el-pagination
             v-model:current-page="myPage"
@@ -164,7 +164,7 @@
             </el-form-item>
           </el-form>
         </div>
-        <el-table border :data="pendingRequests" v-loading="pendingLoading" stripe :header-cell-style="tableHeaderStyle">
+        <AdaptiveTable border :data="pendingRequests" v-loading="pendingLoading" stripe :header-cell-style="tableHeaderStyle">
           <el-table-column :label="$t('单号')" :width="W(170, 170, 170)">
             <template #default="{ row }">
               <el-button link type="primary" class="req-no" @click="openApproval(row)">{{ row.request_no }}</el-button>
@@ -210,7 +210,7 @@
               <el-button type="primary" size="small" @click="openApproval(row)">{{ $t('审批') }}</el-button>
             </template>
           </el-table-column>
-        </el-table>
+        </AdaptiveTable>
         <div class="pagination-container" v-if="pendingTotal > 0">
           <el-pagination
             v-model:current-page="pendingPage"
@@ -275,7 +275,7 @@
             </el-form-item>
           </el-form>
         </div>
-        <el-table border :data="ccRequests" v-loading="ccLoading" stripe :header-cell-style="tableHeaderStyle">
+        <AdaptiveTable border :data="ccRequests" v-loading="ccLoading" stripe :header-cell-style="tableHeaderStyle">
           <el-table-column :label="$t('单号')" :width="W(180, 180, 180)">
             <template #default="{ row }">
               <span class="cc-no-wrap">
@@ -327,7 +327,7 @@
               <el-button link type="primary" @click="viewCcDetail(row)">{{ $t('详情') }}</el-button>
             </template>
           </el-table-column>
-        </el-table>
+        </AdaptiveTable>
         <div class="pagination-container" v-if="ccTotal > 0">
           <el-pagination
             v-model:current-page="ccPage"
@@ -358,7 +358,7 @@
             </template>
           </el-alert>
 
-          <el-table border :data="flowList" v-loading="settingsLoading" stripe>
+          <AdaptiveTable border :data="flowList" v-loading="settingsLoading" stripe>
             <el-table-column :label="$t('流程名称')" width="200">
               <template #default="{ row }">
                 <div class="flow-info">
@@ -391,7 +391,7 @@
                 </el-button>
               </template>
             </el-table-column>
-          </el-table>
+          </AdaptiveTable>
         </div>
       </el-tab-pane>
     </el-tabs>
@@ -648,7 +648,7 @@
                 <el-button size="small" @click="allocateByOwed">{{ $t('按欠款比例分配') }}</el-button>
                 <el-button size="small" @click="clearAllocation">{{ $t('清零') }}</el-button>
               </div>
-              <el-table stripe :data="paymentEquipments" size="small" border class="pf-table" :max-height="230">
+              <AdaptiveTable stripe :data="paymentEquipments" size="small" border class="pf-table" :max-height="230">
                 <el-table-column :label="$t('设备编码')" prop="equipment_id" width="120" />
                 <el-table-column :label="$t('型号')" prop="model" min-width="180" show-overflow-tooltip />
                 <el-table-column :label="$t('设备总欠款')" min-width="130" align="right">
@@ -673,7 +673,7 @@
                     <el-button link type="danger" size="small" @click="paymentEquipments.splice($index, 1)">{{ $t('删除') }}</el-button>
                   </template>
                 </el-table-column>
-              </el-table>
+              </AdaptiveTable>
             </template>
             <el-empty v-else :description="$t('选择合同编号后自动加载设备')" :image-size="60" />
           </div>
@@ -843,7 +843,7 @@
           <el-col :span="fieldSpan(field)" v-if="shouldShowField(field)">
           <el-form-item
             :prop="field.field"
-            :required="field.required"
+            :required="isRequired(field)"
           >
             <!-- 标签：schema 带 help 的字段旁加问号 hover 说明（如开票归属月份单月/跨月口径） -->
             <template #label>
@@ -925,30 +925,7 @@
               <el-option v-for="p in activePersonnelOptions" :key="p.id" :label="`${p.name} (${p.employee_id})`" :value="p.id" />
             </el-select>
 
-            <!-- 费用报销：差旅交通费多行事由列，每行选住宿/机票并填写对应信息，金额自动合计 -->
-            <div v-else-if="field.type === 'travel_items'" class="tv-list">
-              <div v-for="(item, idx) in travelItems" :key="idx" class="tv-row">
-                <el-select v-model="item.kind" :placeholder="$t('差旅类型')" style="width: 108px" @change="onTravelItemKindChange(item)">
-                  <el-option :label="$t('住宿')" value="住宿" />
-                  <el-option :label="$t('机票')" value="机票" />
-                </el-select>
-                <template v-if="item.kind === '住宿'">
-                  <el-date-picker v-model="item.start_date" type="date" :placeholder="$t('住宿开始日期')" value-format="YYYY-MM-DD" format="YYYY-MM-DD" style="width: 148px" />
-                  <el-date-picker v-model="item.end_date" type="date" :placeholder="$t('住宿结束日期')" value-format="YYYY-MM-DD" format="YYYY-MM-DD" style="width: 148px" />
-                </template>
-                <template v-else-if="item.kind === '机票'">
-                  <el-input v-model="item.departure" :placeholder="$t('出发地点')" style="width: 148px" />
-                  <el-input v-model="item.arrival" :placeholder="$t('到达地点')" style="width: 148px" />
-                </template>
-                <div v-else class="tv-placeholder">{{ $t('请先选择差旅类型') }}</div>
-                <el-input-number v-model="item.amount" :min="0" :precision="0" :controls="false" :placeholder="$t('金额 (Rp)')" style="width: 138px" />
-                <el-button link type="danger" :disabled="travelItems.length <= 1" @click="removeTravelItem(idx)"><el-icon><Delete /></el-icon></el-button>
-              </div>
-              <div class="tv-foot">
-                <el-button type="primary" link @click="addTravelItem"><el-icon><Plus /></el-icon>{{ $t('添加事由') }}</el-button>
-                <span class="tv-total">{{ $t('合计：') }}<strong>Rp {{ travelItemsTotal.toLocaleString() }}</strong></span>
-              </div>
-            </div>
+            <TravelItemsEditor v-else-if="field.type === 'travel_items'" v-model="formData.travel_items" />
 
             <!-- 下拉选择 -->
             <el-select v-else-if="field.type === 'select'" v-model="formData[field.field]" style="width: 100%">
@@ -1015,7 +992,7 @@
         :description="resubmitFrom.reject_comment ? ($t('驳回意见：') + resubmitFrom.reject_comment) : ''" />
       <el-alert type="info" :closable="false" show-icon style="margin-bottom: 12px"
         :title="$t('管理员统一录入多人请假信息')" />
-      <el-table stripe :data="batchLeaveItems" border size="small" style="width: 100%">
+      <AdaptiveTable stripe :data="batchLeaveItems" border size="small" style="width: 100%">
         <el-table-column :label="$t('人员')" min-width="150">
           <template #default="{ row }">
             <el-select
@@ -1076,7 +1053,7 @@
             <el-button link type="danger" @click="batchLeaveItems.splice($index, 1)">{{ $t('删除') }}</el-button>
           </template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
       <div style="margin-top: 12px">
         <el-button @click="addBatchLeaveRow()">{{ $t('＋ 添加一行') }}</el-button>
         <span style="margin-left: 12px; font-size: 12px; color: #909399">{{ $t('共 {n} 条；事假/病假必须设置扣除比例（0=不扣薪）', { n: batchLeaveItems.length }) }}</span>
@@ -1098,7 +1075,7 @@
         :description="resubmitFrom.reject_comment ? ($t('驳回意见：') + resubmitFrom.reject_comment) : ''" />
       <el-alert type="info" :closable="false" show-icon style="margin-bottom: 12px"
         :title="$t('一行一条报销；终审通过后逐行自动归档到支出明细')" />
-      <el-table stripe :data="batchExpenseItems" border size="small" style="width: 100%">
+      <AdaptiveTable stripe :data="batchExpenseItems" border size="small" style="width: 100%">
         <el-table-column type="index" :label="$t('序号')" width="50" align="center" />
         <el-table-column :label="$t('费用日期')" width="150">
           <template #default="{ row }">
@@ -1114,7 +1091,7 @@
         </el-table-column>
         <el-table-column :label="$t('费用类型')" width="140">
           <template #default="{ row }">
-            <el-select v-model="row.expense_type" filterable style="width: 100%" :placeholder="$t('费用类型')">
+            <el-select v-model="row.expense_type" filterable style="width: 100%" :placeholder="$t('费用类型')" @change="onBatchExpenseTypeChange(row)">
               <el-option v-for="opt in batchExpenseTypeOpts(row)" :key="opt.value" :label="$t(opt.label)" :value="opt.value" />
             </el-select>
           </template>
@@ -1128,7 +1105,7 @@
         </el-table-column>
         <el-table-column :label="$t('报销金额 (Rp)')" width="145">
           <template #default="{ row }">
-            <el-input-number v-model="row.amount" :min="0" :precision="2" :controls="false" style="width: 100%" placeholder="0.00" />
+            <el-input-number v-model="row.amount" :disabled="row.expense_type === travelExpense" :min="0" :precision="2" :controls="false" style="width: 100%" placeholder="0.00" />
           </template>
         </el-table-column>
         <el-table-column :label="$t('报销人员')" width="115">
@@ -1138,9 +1115,12 @@
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column :label="$t('费用说明')" min-width="150">
+        <el-table-column :label="$t('事由 / 说明')" min-width="150">
           <template #default="{ row }">
-            <el-input v-model="row.description" maxlength="200" :placeholder="$t('可选')" />
+            <el-button v-if="row.expense_type === travelExpense" class="edit-travel" type="primary" link @click="editTravel(row)">
+              {{ row.travel_items.length ? $t('编辑事由（{n}项）', { n: row.travel_items.length }) : $t('填写差旅事由') }}
+            </el-button>
+            <el-input v-else v-model="row.description" maxlength="200" :placeholder="$t('可选')" />
           </template>
         </el-table-column>
         <el-table-column :label="$t('操作')" width="55" align="center">
@@ -1148,7 +1128,7 @@
             <el-button link type="danger" @click="batchExpenseItems.splice($index, 1)">{{ $t('删除') }}</el-button>
           </template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
       <div style="margin-top: 12px">
         <el-button @click="addBatchExpenseRow()">{{ $t('＋ 添加一行') }}</el-button>
         <span style="margin-left: 12px; font-size: 12px; color: #909399">{{ $t('共 {n} 条；合计 Rp {amount}', { n: batchExpenseItems.length, amount: batchExpenseTotal.toLocaleString() }) }}</span>
@@ -1164,6 +1144,16 @@
       <template #footer>
         <el-button @click="showBatchExpenseDialog = false">{{ $t('取消') }}</el-button>
         <el-button type="primary" :loading="submitting" @click="submitBatchExpense">{{ $t('统一提交审批') }}</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="travelDialog" :title="$t('差旅事由')" width="min(740px, 94vw)" append-to-body
+      :close-on-click-modal="false" destroy-on-close class="batch-travel-dialog">
+      <TravelItemsEditor v-model="travelDraft" />
+      <el-input v-model="travelRemark" maxlength="200" :placeholder="$t('费用说明') + ' · ' + $t('可选')" style="margin-top: 14px" />
+      <template #footer>
+        <el-button @click="travelDialog = false">{{ $t('取消') }}</el-button>
+        <el-button type="primary" @click="saveTravel">{{ $t('保存') }}</el-button>
       </template>
     </el-dialog>
 
@@ -1191,7 +1181,7 @@
             <span class="detail-value">
               <!-- 批量报销明细：表格展示 -->
               <template v-if="val.field === 'batch_items' && approvalData.flow_type === 'batch_expense'">
-                <el-table stripe :data="parseBatchItems(val)" border size="small" style="width: 100%">
+                <AdaptiveTable stripe :data="parseBatchItems(val)" border size="small" style="width: 100%">
                   <el-table-column prop="expense_date" :label="$t('费用日期')" width="95" />
                   <el-table-column prop="expense_category" :label="$t('支出类别')" width="90" />
                   <el-table-column prop="expense_type" :label="$t('费用类型')" width="110" />
@@ -1204,13 +1194,21 @@
                   <el-table-column :label="$t('报销人员')" width="90">
                     <template #default="{ row }">{{ row.personnel_name || '-' }}</template>
                   </el-table-column>
-                  <el-table-column prop="description" :label="$t('费用说明')" min-width="120" show-overflow-tooltip />
-                </el-table>
+                  <el-table-column :label="$t('事由 / 说明')" min-width="180">
+                    <template #default="{ row }">
+                      <div v-for="(it, idx) in readTravelItems(row.travel_items)" :key="idx" class="travel-detail">
+                        <b>{{ $t(it.kind) }} · Rp {{ Number(it.amount).toLocaleString() }}</b>
+                        <div>{{ travelText(it) }}</div>
+                      </div>
+                      <div v-if="row.description" class="travel-detail">{{ row.description }}</div>
+                    </template>
+                  </el-table-column>
+                </AdaptiveTable>
                 <div style="margin-top: 6px; font-size: 12px; color: #909399">{{ $t('合计 Rp {amount}', { amount: batchExpenseItemsTotal(val).toLocaleString() }) }}</div>
               </template>
               <!-- 批量请假明细：表格展示 -->
               <template v-else-if="val.field === 'batch_items'">
-                <el-table stripe :data="parseBatchItems(val)" border size="small" style="width: 100%">
+                <AdaptiveTable stripe :data="parseBatchItems(val)" border size="small" style="width: 100%">
                   <el-table-column prop="name" :label="$t('人员')" width="80" />
                   <el-table-column prop="leave_type" :label="$t('类型')" width="70" />
                   <el-table-column :label="$t('开始')" width="95">
@@ -1223,29 +1221,29 @@
                   <el-table-column :label="$t('扣薪')" width="70" align="center">
                     <template #default="{ row }">{{ row.leave_type === '福利假' ? $t('不扣') : (row.salary_deduct_percent ?? '-') + '%' }}</template>
                   </el-table-column>
-                </el-table>
+                </AdaptiveTable>
               </template>
               <!-- 差旅事由列：多行表格展示 -->
               <template v-else-if="val.field === 'travel_items'">
-                <el-table stripe :data="parseTravelItems(val)" border size="small" style="width: 100%">
+                <AdaptiveTable stripe :data="parseTravelItems(val)" border size="small" style="width: 100%">
                   <el-table-column type="index" :label="$t('序号')" width="55" align="center" />
                   <el-table-column :label="$t('差旅类型')" width="90">
                     <template #default="{ row }">{{ row.kind ? $t(row.kind) : '—' }}</template>
                   </el-table-column>
-                  <el-table-column :label="$t('起止日期 / 行程')" min-width="200">
-                    <template #default="{ row }">{{ row.kind === '住宿' ? `${row.start_date || '—'} ~ ${row.end_date || '—'}` : `${row.departure || '—'} → ${row.arrival || '—'}` }}</template>
+                  <el-table-column :label="$t('事由 / 说明')" min-width="200">
+                    <template #default="{ row }"><div class="travel-detail">{{ travelText(row) }}</div></template>
                   </el-table-column>
                   <el-table-column :label="$t('金额 (Rp)')" min-width="120" align="right">
                     <template #default="{ row }">Rp {{ Number(row.amount || 0).toLocaleString() }}</template>
                   </el-table-column>
-                </el-table>
+                </AdaptiveTable>
                 <div class="payment-summary">
                   <span>{{ $t('合计：') }}<strong>Rp {{ travelRowsTotal(val).toLocaleString() }}</strong></span>
                 </div>
               </template>
               <!-- 设备还款明细：表格展示 -->
               <template v-else-if="val.field === 'equipment_payments'">
-                <el-table stripe :data="parseEquipmentPayments(val)" border size="small" style="width: 100%">
+                <AdaptiveTable stripe :data="parseEquipmentPayments(val)" border size="small" style="width: 100%">
                   <el-table-column type="index" :label="$t('序号')" width="55" align="center" />
                   <el-table-column prop="equipment_id" :label="$t('设备编码')" min-width="110" show-overflow-tooltip />
                   <el-table-column prop="model" :label="$t('型号')" min-width="180" show-overflow-tooltip />
@@ -1253,7 +1251,7 @@
                   <el-table-column :label="$t('分配金额（Rp）')" min-width="130" align="right">
                     <template #default="{ row }">Rp {{ Number(row.amount || 0).toLocaleString() }}</template>
                   </el-table-column>
-                </el-table>
+                </AdaptiveTable>
                 <div class="payment-summary">
                   <span>{{ $t('合计：') }}<strong>Rp {{ paymentRowsTotal(val).toLocaleString() }}</strong></span>
                 </div>
@@ -1426,7 +1424,7 @@
             <span class="detail-value">
               <!-- 批量报销明细：表格展示 -->
               <template v-if="val.field === 'batch_items' && detailData.flow_type === 'batch_expense'">
-                <el-table stripe :data="parseBatchItems(val)" border size="small" style="width: 100%">
+                <AdaptiveTable stripe :data="parseBatchItems(val)" border size="small" style="width: 100%">
                   <el-table-column prop="expense_date" :label="$t('费用日期')" width="95" />
                   <el-table-column prop="expense_category" :label="$t('支出类别')" width="90" />
                   <el-table-column prop="expense_type" :label="$t('费用类型')" width="110" />
@@ -1439,13 +1437,21 @@
                   <el-table-column :label="$t('报销人员')" width="90">
                     <template #default="{ row }">{{ row.personnel_name || '-' }}</template>
                   </el-table-column>
-                  <el-table-column prop="description" :label="$t('费用说明')" min-width="120" show-overflow-tooltip />
-                </el-table>
+                  <el-table-column :label="$t('事由 / 说明')" min-width="180">
+                    <template #default="{ row }">
+                      <div v-for="(it, idx) in readTravelItems(row.travel_items)" :key="idx" class="travel-detail">
+                        <b>{{ $t(it.kind) }} · Rp {{ Number(it.amount).toLocaleString() }}</b>
+                        <div>{{ travelText(it) }}</div>
+                      </div>
+                      <div v-if="row.description" class="travel-detail">{{ row.description }}</div>
+                    </template>
+                  </el-table-column>
+                </AdaptiveTable>
                 <div style="margin-top: 6px; font-size: 12px; color: #909399">{{ $t('合计 Rp {amount}', { amount: batchExpenseItemsTotal(val).toLocaleString() }) }}</div>
               </template>
               <!-- 批量请假明细：表格展示 -->
               <template v-else-if="val.field === 'batch_items'">
-                <el-table stripe :data="parseBatchItems(val)" border size="small" style="width: 100%">
+                <AdaptiveTable stripe :data="parseBatchItems(val)" border size="small" style="width: 100%">
                   <el-table-column prop="name" :label="$t('人员')" width="80" />
                   <el-table-column prop="leave_type" :label="$t('类型')" width="70" />
                   <el-table-column :label="$t('开始')" width="95">
@@ -1458,29 +1464,29 @@
                   <el-table-column :label="$t('扣薪')" width="70" align="center">
                     <template #default="{ row }">{{ row.leave_type === '福利假' ? $t('不扣') : (row.salary_deduct_percent ?? '-') + '%' }}</template>
                   </el-table-column>
-                </el-table>
+                </AdaptiveTable>
               </template>
               <!-- 差旅事由列：多行表格展示 -->
               <template v-else-if="val.field === 'travel_items'">
-                <el-table stripe :data="parseTravelItems(val)" border size="small" style="width: 100%">
+                <AdaptiveTable stripe :data="parseTravelItems(val)" border size="small" style="width: 100%">
                   <el-table-column type="index" :label="$t('序号')" width="55" align="center" />
                   <el-table-column :label="$t('差旅类型')" width="90">
                     <template #default="{ row }">{{ row.kind ? $t(row.kind) : '—' }}</template>
                   </el-table-column>
-                  <el-table-column :label="$t('起止日期 / 行程')" min-width="200">
-                    <template #default="{ row }">{{ row.kind === '住宿' ? `${row.start_date || '—'} ~ ${row.end_date || '—'}` : `${row.departure || '—'} → ${row.arrival || '—'}` }}</template>
+                  <el-table-column :label="$t('事由 / 说明')" min-width="200">
+                    <template #default="{ row }"><div class="travel-detail">{{ travelText(row) }}</div></template>
                   </el-table-column>
                   <el-table-column :label="$t('金额 (Rp)')" min-width="120" align="right">
                     <template #default="{ row }">Rp {{ Number(row.amount || 0).toLocaleString() }}</template>
                   </el-table-column>
-                </el-table>
+                </AdaptiveTable>
                 <div class="payment-summary">
                   <span>{{ $t('合计：') }}<strong>Rp {{ travelRowsTotal(val).toLocaleString() }}</strong></span>
                 </div>
               </template>
               <!-- 设备还款明细：表格展示 -->
               <template v-else-if="val.field === 'equipment_payments'">
-                <el-table stripe :data="parseEquipmentPayments(val)" border size="small" style="width: 100%">
+                <AdaptiveTable stripe :data="parseEquipmentPayments(val)" border size="small" style="width: 100%">
                   <el-table-column type="index" :label="$t('序号')" width="55" align="center" />
                   <el-table-column prop="equipment_id" :label="$t('设备编码')" min-width="110" show-overflow-tooltip />
                   <el-table-column prop="model" :label="$t('型号')" min-width="180" show-overflow-tooltip />
@@ -1488,7 +1494,7 @@
                   <el-table-column :label="$t('分配金额（Rp）')" min-width="130" align="right">
                     <template #default="{ row }">Rp {{ Number(row.amount || 0).toLocaleString() }}</template>
                   </el-table-column>
-                </el-table>
+                </AdaptiveTable>
                 <div class="payment-summary">
                   <span>{{ $t('合计：') }}<strong>Rp {{ paymentRowsTotal(val).toLocaleString() }}</strong></span>
                 </div>
@@ -1550,6 +1556,7 @@
 </template>
 
 <script setup lang="ts">
+import AdaptiveTable from '../components/AdaptiveTable.vue'
 import { useI18n } from 'vue-i18n'
 const { t, locale } = useI18n()
 // 列宽按语言离散取值：中文紧凑、英文/印尼语按表头与内容实测像素放宽，避免换行与省略号
@@ -1565,6 +1572,8 @@ import { useUserStore } from '../stores/user'
 import { dictText } from '../utils/dictText'
 import ExpenseRecognizePanel from '../components/ExpenseRecognizePanel.vue'
 import AttachmentManager from '../components/AttachmentManager.vue'
+import TravelItemsEditor from '../components/TravelItemsEditor.vue'
+import { newTravelItem, readTravelItems, travelError, travelExpense, travelText, travelTotal, type TravelItem } from '../utils/travelExpense'
 import { pinyin } from 'pinyin-pro'
 
 // Tab
@@ -1663,12 +1672,15 @@ const resubmitFrom = ref<any>(null)
 const formData = reactive<any>({})
 const formRemark = ref('')
 const formRef = ref()
+// “其他”在事由行内填写说明，不再要求重复填写整单说明。
+const isRequired = (field: any) => field.required && !(isTravelExpense.value &&
+  field.field === 'description' && travelItems.value.some(it => it.kind === '其他'))
 const formRules = computed(() => {
   const rules: any = {}
   if (currentFlow.value?.form_schema) {
     for (const field of currentFlow.value.form_schema) {
       // 条件字段隐藏时不参与必填校验（如跨月结算起止日期仅在归属月份=跨月时必填）
-      if (field.required && !field.approver_only && shouldShowField(field)) {
+      if (isRequired(field) && !field.approver_only && shouldShowField(field)) {
         rules[field.field] = [{ required: true, message: t('请输入{label}', { label: t(field.label) }), trigger: 'blur' }]
       }
     }
@@ -1680,6 +1692,7 @@ const formRules = computed(() => {
 const formSession = ref(0)
 const onRecognizeFill = (fields: Record<string, any>) => {
   Object.assign(formData, fields)
+  if (fields.expense_type) onExpenseTypeChange(fields.expense_type)
   // 反向联动：仅识别出类型时按字典归属自动带出支出类别
   if (fields.expense_type && !formData.expense_category) {
     const hit = expenseTypeOpts.value.find((o: any) => o.value === fields.expense_type)
@@ -1732,6 +1745,7 @@ function onExpenseCategoryChange() {
   const cur = formData.expense_type
   if (cur && cat && !expenseTypeOpts.value.some((o: any) => o.value === cur && o.parent_value === cat)) {
     formData.expense_type = ''
+    onExpenseTypeChange('')
   }
 }
 function onExpenseTypeChange(val: string) {
@@ -1740,40 +1754,31 @@ function onExpenseTypeChange(val: string) {
     const hit = expenseTypeOpts.value.find((o: any) => o.value === val)
     if (hit?.parent_value) formData.expense_category = hit.parent_value
   }
-  // 差旅交通费：进入时默认给一行事由，离开时清空多行事由避免残留值随单提交
-  if (val === '差旅交通费') {
-    if (!Array.isArray(formData.travel_items) || formData.travel_items.length === 0) {
-      formData.travel_items = [newTravelItem()]
-    }
-  } else {
+  if (val === travelExpense) {
+    if (!travelItems.value.length) formData.travel_items = [newTravelItem()]
+  } else if (travelItems.value.length) {
     formData.travel_items = []
+    formData.amount = null
   }
 }
 
-// 差旅事由多行编辑器：每行住宿（起止日期）/机票（出发到达地点）+ 金额，报销金额自动合计
-const newTravelItem = () => ({ kind: '', start_date: '', end_date: '', departure: '', arrival: '', amount: null as number | null })
-const isTravelExpense = computed(() => currentFlow.value?.flow_type === 'expense_reimburse' && formData.expense_type === '差旅交通费')
-const travelItems = computed<any[]>(() => Array.isArray(formData.travel_items) ? formData.travel_items : [])
-const travelItemsTotal = computed(() => travelItems.value.reduce((s: number, it: any) => s + (Number(it.amount) || 0), 0))
-const addTravelItem = () => { formData.travel_items = [...travelItems.value, newTravelItem()] }
-const removeTravelItem = (idx: number) => { formData.travel_items = travelItems.value.filter((_: any, i: number) => i !== idx) }
-const onTravelItemKindChange = (item: any) => {
-  // 切换类型清空另一分支字段
-  if (item.kind === '住宿') { item.departure = ''; item.arrival = '' }
-  else if (item.kind === '机票') { item.start_date = ''; item.end_date = '' }
-}
-// 差旅报销金额 = 各行合计，随编辑实时同步
+const isTravelExpense = computed(() => currentFlow.value?.flow_type === 'expense_reimburse' && formData.expense_type === travelExpense)
+const travelItems = computed<TravelItem[]>(() => Array.isArray(formData.travel_items) ? formData.travel_items : [])
+const travelItemsTotal = computed(() => travelTotal(travelItems.value))
 watch([isTravelExpense, travelItemsTotal], ([travel, total]) => {
   if (travel) formData.amount = total
 })
-// 详情展示：解析差旅事由 JSON 与合计
-const parseTravelItems = (val: any): any[] => {
-  try {
-    const arr = typeof val?.value === 'string' ? JSON.parse(val.value) : val?.value
-    return Array.isArray(arr) ? arr : []
-  } catch { return [] }
+const parseTravelItems = (val: any) => readTravelItems(val?.value)
+const travelRowsTotal = (val: any) => travelTotal(parseTravelItems(val))
+function checkTravel(row: any) {
+  const items = row.travel_items || []
+  const error = travelError(items, t)
+  if (error) return error
+  if (items.some((it: TravelItem) => it.kind !== '其他') && !row.personnel_id && !userStore.userInfo?.personnel_id) {
+    return t('住宿和机票请选择报销人员')
+  }
+  return ''
 }
-const travelRowsTotal = (val: any) => parseTravelItems(val).reduce((s: number, it: any) => s + (Number(it.amount) || 0), 0)
 
 // 项目/合同/设备类型选项
 const projectOptions = ref([])
@@ -2381,7 +2386,35 @@ const batchExpenseAttachments = ref<any[]>([])
 const batchExpenseFlow = ref<any>(null)
 const bePad2 = (n: number) => String(n).padStart(2, '0')
 const beToday = () => { const d = new Date(); return `${d.getFullYear()}-${bePad2(d.getMonth() + 1)}-${bePad2(d.getDate())}` }
-const newBatchExpenseRow = () => ({ expense_date: beToday(), expense_category: null, expense_type: null, project_id: null, amount: null, personnel_id: null, description: '' })
+const newBatchExpenseRow = () => ({ expense_date: beToday(), expense_category: null, expense_type: null, project_id: null, amount: null, personnel_id: null, description: '', travel_items: [] as TravelItem[] })
+const travelDialog = ref(false)
+const travelDraft = ref<TravelItem[]>([])
+const travelRemark = ref('')
+const editingRow = ref<any>(null)
+function editTravel(row: any) {
+  editingRow.value = row
+  travelDraft.value = row.travel_items.length ? readTravelItems(row.travel_items) : [{ ...newTravelItem(), amount: row.amount }]
+  travelRemark.value = row.description || ''
+  travelDialog.value = true
+}
+function saveTravel() {
+  const error = travelError(travelDraft.value, t)
+  if (error) { ElMessage.error(error); return }
+  const row = editingRow.value
+  row.travel_items = travelDraft.value
+  row.description = travelRemark.value.trim()
+  row.amount = travelTotal(row.travel_items)
+  travelDialog.value = false
+}
+function onBatchExpenseTypeChange(row: any) {
+  if (row.expense_type === travelExpense) {
+    if (!row.expense_category) row.expense_category = expenseTypeOpts.value.find(o => o.value === travelExpense)?.parent_value
+    editTravel(row)
+  } else if (row.travel_items.length) {
+    row.travel_items = []
+    row.amount = null
+  }
+}
 const addBatchExpenseRow = (row?: any) => { batchExpenseItems.value.push(row ? { ...row } : newBatchExpenseRow()) }
 const batchExpenseTotal = computed(() => batchExpenseItems.value.reduce((s: number, r: any) => s + (Number(r.amount) || 0), 0))
 const batchExpenseItemsTotal = (val: any) => parseBatchItems(val).reduce((s: number, r: any) => s + (Number(r.amount) || 0), 0)
@@ -2397,7 +2430,10 @@ const batchExpenseTypeOpts = (row: any) => {
 }
 const onBatchExpenseCategoryChange = (row: any) => {
   const hit = expenseTypeOpts.value.find((o: any) => o.value === row.expense_type)
-  if (row.expense_type && hit?.parent_value !== row.expense_category) row.expense_type = null
+  if (row.expense_type && hit?.parent_value !== row.expense_category) {
+    row.expense_type = null
+    onBatchExpenseTypeChange(row)
+  }
 }
 const loadBatchExpenseOptions = async () => {
   await Promise.all([loadExpenseDictOptions(), loadExpensePersonnelOptions(), loadProjects()])
@@ -2421,7 +2457,7 @@ const openBatchExpenseResubmit = async (req: any, records: any[] = []) => {
   let items: any[] = []
   try { items = typeof itemsField?.value === 'string' ? JSON.parse(itemsField.value) : (itemsField?.value || []) } catch { items = [] }
   batchExpenseItems.value = (Array.isArray(items) && items.length)
-    ? items.map((it: any) => ({ ...newBatchExpenseRow(), ...it }))
+    ? items.map((it: any) => ({ ...newBatchExpenseRow(), ...it, travel_items: readTravelItems(it.travel_items) }))
     : [newBatchExpenseRow()]
   batchExpenseRemark.value = fd.find((f: any) => f.field === 'reason')?.value || req.remark || ''
   const attField = fd.find((f: any) => f.field === 'attachments')
@@ -2441,6 +2477,11 @@ const submitBatchExpense = async () => {
     if (!r.expense_date) { ElMessage.error(t('第{n}行：请填写费用日期', { n: i + 1 })); return }
     if (!r.expense_category) { ElMessage.error(t('第{n}行：请选择支出类别', { n: i + 1 })); return }
     if (!r.expense_type) { ElMessage.error(t('第{n}行：请选择费用类型', { n: i + 1 })); return }
+    if (r.expense_type === travelExpense) {
+      const error = checkTravel(r)
+      if (error) { ElMessage.error(t('报销第{n}行：{error}', { n: i + 1, error })); return }
+      r.amount = travelTotal(r.travel_items)
+    }
     if (!(Number(r.amount) > 0)) { ElMessage.error(t('第{n}行：报销金额必须大于0', { n: i + 1 })); return }
     if (!r.project_id) { ElMessage.error(t('第{n}行：请选择所属项目', { n: i + 1 })); return }
   }
@@ -2448,6 +2489,7 @@ const submitBatchExpense = async () => {
     expense_date: String(r.expense_date).slice(0, 10),
     expense_category: r.expense_category,
     expense_type: r.expense_type,
+    ...(r.expense_type === travelExpense ? { travel_items: r.travel_items } : {}),
     project_id: r.project_id || null,
     amount: Math.round(Number(r.amount) * 100) / 100,
     personnel_id: r.personnel_id || null,
@@ -2638,11 +2680,14 @@ const openResubmitForm = async (row: any) => {
         } catch { paymentEquipments.value = [] }
         formData[field.field] = val ?? ''
       } else if (field.field === 'travel_items') {
-        // 差旅事由多行回填（历史单选差旅单无此字段时给空数组）
-        try {
-          const arr = typeof val === 'string' ? JSON.parse(val) : val
-          formData[field.field] = Array.isArray(arr) ? arr : []
-        } catch { formData[field.field] = [] }
+        formData[field.field] = readTravelItems(val)
+        if (formData.expense_type === travelExpense && !formData[field.field].length) {
+          formData[field.field] = [{
+            ...newTravelItem(), kind: byField.get('travel_kind') || '', amount: Number(byField.get('amount')) || null,
+            start_date: byField.get('hotel_start_date') || '', end_date: byField.get('hotel_end_date') || '',
+            departure: byField.get('departure_place') || '', arrival: byField.get('arrival_place') || ''
+          }]
+        }
       } else if (field.field === 'production_year') {
         // 生产年份归一为 YYYY（历史单据可能存 YYYY-MM-DD）
         formData[field.field] = val ? String(val).slice(0, 4) : ''
@@ -2793,37 +2838,10 @@ const submitRequest = async () => {
     }
   }
 
-  // 费用报销：差旅事由多行逐行校验（类型/起止或行程/金额）
   if (isTravelExpense.value) {
-    const items = travelItems.value
-    if (items.length === 0) {
-      ElMessage.error(t('请至少添加一条差旅事由'))
-      return
-    }
-    for (let i = 0; i < items.length; i++) {
-      const it = items[i]
-      if (!it.kind) {
-        ElMessage.error(t('第{n}行请选择差旅类型', { n: i + 1 }))
-        return
-      }
-      if (it.kind === '住宿') {
-        if (!it.start_date || !it.end_date) {
-          ElMessage.error(t('第{n}行请填写住宿起止日期', { n: i + 1 }))
-          return
-        }
-        if (String(it.end_date) < String(it.start_date)) {
-          ElMessage.error(t('住宿结束日期不能早于开始日期'))
-          return
-        }
-      } else if (!it.departure || !it.arrival) {
-        ElMessage.error(t('第{n}行请填写出发/到达地点', { n: i + 1 }))
-        return
-      }
-      if (!(Number(it.amount) > 0)) {
-        ElMessage.error(t('第{n}行金额需大于0', { n: i + 1 }))
-        return
-      }
-    }
+    const error = checkTravel(formData)
+    if (error) { ElMessage.error(error); return }
+    formData.amount = travelItemsTotal.value
   }
 
   // 开票申请：跨月结算区间校验（起止必填且恰好跨越两个自然月）
@@ -3694,42 +3712,13 @@ watch(activeTab, (tab) => {
   word-break: break-word;
 }
 
-/* 明细表格下方的合计行 */
-/* 差旅事由多行编辑器：行卡片 + 底部添加/合计，与表单深蓝科技风一致 */
-.tv-list {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.travel-detail {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 4px 0;
 }
-.tv-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  background: #F8FAFD;
-  border: 1px solid #E2EAF4;
-  border-radius: 8px;
-}
-.tv-placeholder {
-  flex: 1;
-  min-width: 304px;
-  font-size: 12px;
-  color: #9AA9BF;
-}
-.tv-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.tv-total {
-  font-size: 13px;
-  color: #5A6B82;
-}
-.tv-total strong {
-  color: #1677FF;
-  font-size: 14px;
-}
+.travel-detail + .travel-detail { border-top: 1px dashed #d4e0ef; }
+.travel-detail b { color: #2c598d; }
 
 .payment-summary {
   display: flex;

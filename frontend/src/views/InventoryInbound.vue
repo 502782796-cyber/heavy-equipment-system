@@ -45,7 +45,7 @@
         <span>{{ $t('筛选结果合计入库金额') }}：<b class="amount-text">Rp {{ formatMoney(summaryAmount) }}</b></span>
       </div>
 
-      <el-table border
+      <AdaptiveTable border
         :data="list"
         stripe
         v-loading="loading"
@@ -56,7 +56,7 @@
         <el-table-column type="expand">
           <template #default="{ row }">
             <div class="items-expand">
-              <el-table stripe :data="row.items || []" size="small" border>
+              <AdaptiveTable stripe :data="row.items || []" size="small" border>
                 <el-table-column prop="material_no" :label="$t('物料编号')" width="150" />
                 <el-table-column prop="material_name" :label="$t('物料名称')" min-width="180" />
                 <el-table-column prop="spec" :label="$t('规格型号')" min-width="150">
@@ -71,7 +71,7 @@
                 <el-table-column prop="amount" :label="$t('小计 (Rp)')" width="150" align="right">
                   <template #default="scope">Rp {{ formatMoney(scope.row.amount) }}</template>
                 </el-table-column>
-              </el-table>
+              </AdaptiveTable>
             </div>
           </template>
         </el-table-column>
@@ -122,7 +122,7 @@
             </el-button>
           </template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
 
       <div class="pagination-container" v-if="total > 0">
         <el-pagination
@@ -279,7 +279,7 @@
           <el-descriptions-item :label="$t('备注')">{{ detailData.remark || '-' }}</el-descriptions-item>
         </el-descriptions>
 
-        <el-table stripe :data="detailData.items || []" size="small" border class="detail-items-table">
+        <AdaptiveTable stripe :data="detailData.items || []" size="small" border class="detail-items-table">
           <el-table-column prop="material_no" :label="$t('物料编号')" width="150" />
           <el-table-column prop="material_name" :label="$t('物料名称')" min-width="180" />
           <el-table-column prop="spec" :label="$t('规格型号')" min-width="150">
@@ -294,13 +294,14 @@
           <el-table-column prop="amount" :label="$t('小计 (Rp)')" width="150" align="right">
             <template #default="scope">Rp {{ formatMoney(scope.row.amount) }}</template>
           </el-table-column>
-        </el-table>
+        </AdaptiveTable>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import AdaptiveTable from '../components/AdaptiveTable.vue'
 import { useI18n } from 'vue-i18n'
 const { t, locale } = useI18n()
 import { ref, computed, onMounted } from 'vue'

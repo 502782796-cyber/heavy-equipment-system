@@ -44,7 +44,7 @@
 
     <!-- 仓库列表 -->
     <el-card class="table-card" shadow="hover">
-      <el-table border
+      <AdaptiveTable border
         :data="list"
         stripe
         v-loading="loading"
@@ -113,7 +113,7 @@
             </div>
           </template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
 
       <el-empty v-if="list.length === 0 && !loading" :description="$t('暂无仓库')" :image-size="200" />
     </el-card>
@@ -221,7 +221,7 @@
         />
         <el-button type="primary" :loading="matLoading" @click="loadMaterials">{{ $t('查询') }}</el-button>
       </div>
-      <el-table :data="matList" stripe v-loading="matLoading" size="small" border max-height="440">
+      <AdaptiveTable :data="matList" stripe v-loading="matLoading" size="small" border max-height="440">
         <el-table-column prop="material_no" :label="$t('物料编号')" width="110" show-overflow-tooltip />
         <el-table-column prop="material_name" :label="$t('物料名称')" min-width="130" show-overflow-tooltip />
         <el-table-column prop="category" :label="$t('物料分类')" width="110" show-overflow-tooltip>
@@ -246,7 +246,7 @@
             <span class="amount-text">Rp {{ formatMoney(row.amount) }}</span>
           </template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
       <div class="mat-total" v-if="matList.length">
         {{ $t('合计') }}: <b>{{ formatQty(matTotalQty) }}</b>
         <span class="sep">|</span>
@@ -258,6 +258,7 @@
 </template>
 
 <script setup lang="ts">
+import AdaptiveTable from '../components/AdaptiveTable.vue'
 import { useI18n } from 'vue-i18n'
 const { t, locale } = useI18n()
 import { ref, computed, onMounted } from 'vue'

@@ -45,7 +45,7 @@ export const TASK_DEFINITIONS: TaskDefinition[] = [
   {
     key: 'personnel_cost_allocate',
     name: '人员费用月度归属',
-    description: '按项目汇总人员工资生成支出记录（人员支出 / 工资&补贴）；每月 1–10 号执行时生成上月（上月日历已完整），其他日期执行时生成当月，重复执行会覆盖当月记录',
+    description: '1–10 日汇总上月，其余日期汇总当月。人员工资按项目提交 admin 待办，确认或满 72 小时后写入支出明细。',
     defaultCron: '5 2 1 * *',
     run: async () => {
       const now = new Date();
@@ -54,13 +54,13 @@ export const TASK_DEFINITIONS: TaskDefinition[] = [
         ? currentYearMonth(new Date(now.getFullYear(), now.getMonth() - 1, 1))
         : currentYearMonth(now);
       const result = await allocatePersonnelCost(target);
-      return `成功生成 ${result.allocatedCount} 条人员费用记录（${target}）`;
+      return result.message;
     },
   },
   {
     key: 'equipment_depreciation_allocate',
     name: '设备折旧月度结算',
-    description: '按设备日历结算上月设备折旧并逐台写入支出明细（设备车辆成本/设备折旧）；每月 1 号执行结算上月（日历已完整），手动执行可传 yearMonth 结算指定月份，重复执行覆盖当月记录',
+    description: '按设备日历结算上月折旧，提交 admin 待办，确认或满 72 小时后按项目汇总写入支出明细。手动执行可指定结算月份。',
     defaultCron: '10 3 1 * *',
     run: async (params) => {
       const now = new Date();
@@ -68,7 +68,7 @@ export const TASK_DEFINITIONS: TaskDefinition[] = [
         ? String(params.yearMonth)
         : currentYearMonth(new Date(now.getFullYear(), now.getMonth() - 1, 1));
       const result = await allocateDepreciation(ym);
-      return `成功生成 ${result.allocatedCount} 条设备折旧记录（${ym}）`;
+      return result.message;
     },
   },
   {

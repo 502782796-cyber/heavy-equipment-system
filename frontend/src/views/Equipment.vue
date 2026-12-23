@@ -54,7 +54,7 @@
 
     <!-- 数据表格 -->
     <el-card class="table-card" shadow="hover">
-      <el-table 
+      <AdaptiveTable
         :data="paginatedList"
         :cell-style="equipmentCellStyle"
         border
@@ -106,7 +106,7 @@
             </div>
           </template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
 
       <!-- 分页器 -->
       <div class="pagination-container">
@@ -446,7 +446,7 @@
         <div class="depr-bottom" v-if="deprCalendarData.totalDays > 0">
           <div class="depr-summary">
             <h4>{{ $t('月度项目归属统计') }}</h4>
-            <el-table stripe :data="deprCalendarData.daysPerProject" size="small" border style="width: 100%">
+            <AdaptiveTable stripe :data="deprCalendarData.daysPerProject" size="small" border style="width: 100%">
               <el-table-column prop="projectName" :label="$t('项目')" min-width="120">
                 <template #default="{ row }">
                   <span class="depr-legend-dot" :style="{ background: projectColor(row.projectName), marginRight: '6px' }"></span>
@@ -457,7 +457,7 @@
               <el-table-column v-if="deprCalendarData.monthlyDepreciation > 0" :label="$t('折旧成本')" width="130" align="right">
                 <template #default="{ row }"><span class="depr-money">Rp {{ formatMoney(row.cost) }}</span></template>
               </el-table-column>
-            </el-table>
+            </AdaptiveTable>
             <div class="depr-total" v-if="deprCalendarData.monthlyDepreciation > 0">
               {{ $t('月折旧总额：') }}<span class="depr-money">Rp {{ formatMoney(deprCalendarData.monthlyDepreciation) }}</span>
             </div>
@@ -490,6 +490,7 @@
 </template>
 
 <script setup lang="ts">
+import AdaptiveTable from '../components/AdaptiveTable.vue'
 import { progressCellStyle, type TableCellContext } from '../utils/table'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()

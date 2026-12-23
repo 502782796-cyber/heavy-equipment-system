@@ -41,7 +41,7 @@
       </div>
 
       <!-- 项目列表（按母项目分页，子项目随母项目展开） -->
-      <el-table border :data="paginatedProjectList" v-loading="loading" stripe row-key="id" :tree-props="{children: 'children'}">
+      <AdaptiveTable border :data="paginatedProjectList" v-loading="loading" stripe row-key="id" :tree-props="{children: 'children'}">
         <el-table-column prop="project_id" :label="$t('项目编号')" width="150" />
         <el-table-column prop="project_name" :label="$t('项目名称')" min-width="180" />
         <el-table-column prop="customer_name" :label="$t('客户公司')" min-width="150">
@@ -77,7 +77,7 @@
             <el-button link type="danger" @click="handleDelete(row)">{{ $t('删除') }}</el-button>
           </template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
 
       <!-- 分页器：默认每页 15 条 -->
       <div class="pagination-container">
@@ -310,7 +310,7 @@
           <el-button type="primary" @click="showAddEquipment = true"><el-icon><Plus /></el-icon>{{ $t('添加设备') }}</el-button>
         </div>
       </template>
-      <el-table border :data="paginatedEquipmentList" stripe>
+      <AdaptiveTable border :data="paginatedEquipmentList" stripe>
         <el-table-column prop="equipment_code" :label="$t('设备编号')" width="130" />
         <el-table-column prop="equipment_type_name" :label="$t('设备类型')" width="120" :formatter="dictCell" />
         <el-table-column prop="model" :label="$t('型号')" width="160" />
@@ -325,7 +325,7 @@
             <el-button link type="danger" @click="removeEquipment(row)">{{ $t('签退') }}</el-button>
           </template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
       <div class="equip-pagination">
         <el-pagination
           v-model:current-page="equipPage"
@@ -373,7 +373,7 @@
         </el-form>
       </div>
 
-      <el-table border
+      <AdaptiveTable border
         :data="availableEquipment" 
         stripe 
         @selection-change="handleSelectionChange"
@@ -389,7 +389,7 @@
             <el-tag type="success" size="small">{{ dictText(row.status) }}</el-tag>
           </template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
       <div class="selection-summary">
         <span>{{ $t('已选择') }} <strong style="color: #409eff">{{ selectedEquipment.length }}</strong> {{ $t('台设备') }}</span>
       </div>
@@ -407,7 +407,7 @@
           <el-button type="primary" @click="handleOpenAddPersonnel"><el-icon><Plus /></el-icon>{{ $t('添加人员') }}</el-button>
         </div>
       </template>
-      <el-table border :data="paginatedPersonnelList" stripe>
+      <AdaptiveTable border :data="paginatedPersonnelList" stripe>
         <el-table-column prop="employee_id" :label="$t('工号')" width="70" />
         <el-table-column prop="name" :label="$t('姓名')" width="80" />
         <el-table-column prop="gender" :label="$t('性别')" width="60" />
@@ -424,7 +424,7 @@
             <el-button link type="danger" @click="removePersonnel(row)">{{ $t('撤出') }}</el-button>
           </template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
       <div class="equip-pagination">
         <el-pagination
           v-model:current-page="personnelPage"
@@ -457,7 +457,7 @@
         </el-form>
       </div>
 
-      <el-table border
+      <AdaptiveTable border
         :data="paginatedAvailablePersonnel"
         stripe
         @selection-change="handlePersonnelSelectionChange"
@@ -471,7 +471,7 @@
         <el-table-column prop="position" :label="$t('职位')" width="110" :formatter="dictCell" />
         <el-table-column prop="phone" :label="$t('手机号')" width="120" />
         <el-table-column prop="project_name" :label="$t('所属项目')" min-width="140" />
-      </el-table>
+      </AdaptiveTable>
       <div class="personnel-pagination">
         <el-pagination
           v-model:current-page="addPersonnelPage"
@@ -493,6 +493,7 @@
 </template>
 
 <script setup lang="ts">
+import AdaptiveTable from '../components/AdaptiveTable.vue'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { ref, computed, onMounted, nextTick } from 'vue'

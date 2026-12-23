@@ -40,7 +40,7 @@
 
     <!-- 数据表格 -->
     <el-card class="table-card" shadow="hover">
-      <el-table border
+      <AdaptiveTable border
         :data="rawList"
         :cell-style="incomeCellStyle"
         stripe
@@ -96,7 +96,7 @@
             <el-button type="danger" link size="small" @click="handleDelete(row)">{{ $t('🗑️ 删除') }}</el-button>
           </template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
 
       <!-- 分页器 -->
       <div class="pagination-container" v-if="total > 0">
@@ -244,6 +244,7 @@
 </template>
 
 <script setup lang="ts">
+import AdaptiveTable from '../components/AdaptiveTable.vue'
 import { progressCellStyle, type TableCellContext } from '../utils/table'
 import { useI18n } from 'vue-i18n'
 const { t, locale } = useI18n()

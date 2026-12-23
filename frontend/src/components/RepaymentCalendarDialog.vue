@@ -246,7 +246,7 @@
 
           <!-- 明细列表视图 -->
           <div v-else class="rc-list">
-            <el-table
+            <AdaptiveTable
               :data="filteredPeriods"
               size="small"
               border
@@ -283,7 +283,7 @@
               <template #empty>
                 <div class="rc-table-empty">{{ $t('当前筛选无匹配期次') }}</div>
               </template>
-            </el-table>
+            </AdaptiveTable>
             <div class="rc-list-total">
               <span>{{ $t('合计') }}</span>
               <span>{{ $t('应还金额') }} <b>Rp {{ full(listTotals.amount) }}</b></span>
@@ -307,6 +307,7 @@
 </template>
 
 <script setup lang="ts">
+import AdaptiveTable from './AdaptiveTable.vue'
 import { ref, computed, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import dayjs from 'dayjs'

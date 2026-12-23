@@ -31,7 +31,7 @@
             {{ $t('共 {rows} 行 × {cols} 列', { rows: excelRows.length, cols: excelHeaders.length }) }}
           </el-tag>
         </div>
-        <el-table :data="excelRows" border stripe size="small" max-height="500" class="fpd-excel-table">
+        <AdaptiveTable :data="excelRows" border stripe size="small" max-height="500" class="fpd-excel-table">
           <el-table-column type="index" label="#" width="50" align="center" fixed />
           <el-table-column v-for="h in excelHeaders" :key="h" :prop="h" :label="h"
             :min-width="colWidth(h)" show-overflow-tooltip>
@@ -39,7 +39,7 @@
               <span :class="cellClass(row[h])">{{ cellText(row[h]) }}</span>
             </template>
           </el-table-column>
-        </el-table>
+        </AdaptiveTable>
       </div>
       <!-- 其他格式：引导下载 -->
       <div v-else class="fpd-other">
@@ -64,6 +64,7 @@
 </template>
 
 <script setup lang="ts">
+import AdaptiveTable from './AdaptiveTable.vue'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'

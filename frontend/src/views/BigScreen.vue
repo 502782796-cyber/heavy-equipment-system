@@ -3,9 +3,7 @@
     <!-- 顶栏 -->
     <div class="bs-topbar">
       <div class="bs-brand">
-        <div class="bs-logo">
-          <el-icon :size="22"><DataBoard /></el-icon>
-        </div>
+        <GroupLogo v-if="isFs || !groupLogoInSidebar" class="bs-logo" />
         <div>
           <h1>{{ $t('可视化大屏') }}</h1>
           <div class="bs-sub">PROJECT VISUALIZATION SCREEN · INDONESIA</div>
@@ -78,7 +76,7 @@
     </div>
 
     <!-- 主舞台 -->
-    <div class="bs-stage">
+    <div class="bs-stage" :style="{ '--rows': filteredProjects.length + 1 }">
       <!-- 左栏 -->
       <div class="bs-col-left">
         <div class="bs-panel">
@@ -105,26 +103,7 @@
 
         <div class="bs-panel">
           <div class="bs-panel-title">{{ $t('收入总览') }}<span class="en">OUTPUT</span></div>
-          <div class="bs-income-list">
-            <div
-              v-for="c in incomeCards"
-              :key="c.key"
-              class="bs-inc-card"
-              :style="{ '--c': c.color }"
-              :title="$t('点击金额查看各项目收入明细')"
-              @click="openIncomeDetail(c)"
-            >
-              <div class="bs-inc-top">
-                <span class="bs-inc-label">{{ c.label }}</span>
-                <span class="bs-inc-period num">{{ c.period }}</span>
-              </div>
-              <div class="bs-inc-val num">{{ fmtFull(c.total) }}<span class="bs-inc-u">Rp</span></div>
-              <div class="bs-inc-foot">
-                <span class="bs-inc-hint">{{ $t('点击查看明细') }}</span>
-                <span class="bs-inc-arrow">→</span>
-              </div>
-            </div>
-          </div>
+          <OutputOverview :stats="incomeStats" />
         </div>
       </div>
 
@@ -190,14 +169,14 @@
                 :class="{ sel: selected?.id === p.id }"
                 @click="openDetail(p)"
               >
-                <td>{{ p.project_id }}</td>
-                <td class="bs-td-name">{{ p.project_name }}</td>
-                <td>{{ p.parent_name || '-' }}</td>
+                <td :title="p.project_id">{{ p.project_id }}</td>
+                <td class="bs-td-name" :title="p.project_name">{{ p.project_name }}</td>
+                <td :title="p.parent_name">{{ p.parent_name || '-' }}</td>
                 <td>
                   <span v-if="p.region" class="bs-region-tag" :style="{ color: regionColor(p.region), borderColor: regionColor(p.region) }">{{ $t(p.region) }}</span>
                   <span v-else>-</span>
                 </td>
-                <td class="bs-td-addr">{{ p.project_address || '-' }}</td>
+                <td class="bs-td-addr" :title="p.project_address">{{ p.project_address || '-' }}</td>
                 <td><span class="bs-badge" :class="statusCls(p.status)">{{ statusLabel(p.status) }}</span></td>
                 <td class="num">{{ p.equipment_count }}</td>
                 <td class="num">{{ p.personnel_count }}</td>
@@ -231,7 +210,7 @@
             <span class="bs-rule" style="--c:#ef5350"><i></i><b>{{ $t('故障告警') }}</b>{{ $t('故障告警规则') }}</span>
             <span class="bs-rule-sev"><i class="hi"></i>{{ $t('重度') }}：{{ $t('闲置>30天 / 故障>15天') }}<i class="mid"></i>{{ $t('一般') }}：{{ $t('其余超阈值天数') }}</span>
           </div>
-          <div class="bs-detail-wrap" v-loading="detailLoading">
+          <div class="bs-detail-wrap" :style="{ '--rows': assetDetail.rows.length + 1 }" v-loading="detailLoading">
             <table class="bs-eq-table bs-detail-table">
               <thead>
                 <tr>
@@ -240,109 +219,13 @@
               </thead>
               <tbody>
                 <tr v-for="(r, i) in assetDetail.rows" :key="i">
-                  <td v-for="(c, ci) in assetDetail.columns" :key="ci" :class="[colClass(c), { num: isNumCell(r[c]) }, dayClass(c, r[c], r), typeClass(c, r[c])]">{{ c === '告警类型' ? $t(r[c]) : fmtCell(r[c], c) }}</td>
+                  <td v-for="(c, ci) in assetDetail.columns" :key="ci" :title="fmtCell(r[c], c)" :class="[colClass(c), { num: isNumCell(r[c]) }, dayClass(c, r[c], r), typeClass(c, r[c])]">{{ c === '告警类型' ? $t(r[c]) : fmtCell(r[c], c) }}</td>
                 </tr>
                 <tr v-if="!assetDetail.rows.length">
                   <td :colspan="assetDetail.columns.length" class="bs-empty">{{ $t('暂无数据') }}</td>
                 </tr>
               </tbody>
             </table>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 产值总览下钻弹窗：昨日/当月/当年各项目产值明细（进行中项目无产值列 0） -->
-    <div class="bs-mask" :class="{ show: !!incomeDetail }" @click.self="closeIncomeDetail">
-      <div class="bs-modal bs-modal-wide" v-if="incomeDetail">
-        <div class="bs-modal-head">
-          <div>
-            <h2>{{ incomeDetail.title }} · {{ $t('产值明细') }}</h2>
-            <div class="bs-modal-loc">
-              <span class="bs-badge b-op num">{{ incomeDetail.rows.length }}</span>
-              <span class="num" style="margin-left:8px">{{ incomeDetail.period }}</span>
-              <span style="margin-left:8px">{{ $t('合计') }}: <b class="num" style="color:#ffc84d">Rp {{ fmtFull(incomeDetail.total) }}</b></span>
-            </div>
-          </div>
-          <button class="bs-close" @click="closeIncomeDetail">×</button>
-        </div>
-        <div class="bs-modal-body">
-          <div class="bs-detail-wrap" v-loading="incomeLoading">
-            <table class="bs-eq-table bs-detail-table">
-              <thead>
-                <tr>
-                  <th class="c-code">{{ $t('项目编号') }}</th>
-                  <th class="c-pname">{{ $t('项目名称') }}</th>
-                  <th class="c-cnt">{{ $t('记录数') }}</th>
-                  <th class="c-money">{{ $t('收入金额 (Rp)') }}</th>
-                  <th class="c-trend">{{ $t('趋势图') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="(r, i) in incomeDetail.rows" :key="i">
-                  <td class="c-code">{{ r.project_code }}</td>
-                  <td class="c-pname" :title="r.is_platform ? $t('平台收入') : r.project_name">{{ r.is_platform ? $t('平台收入') : r.project_name }}</td>
-                  <td class="c-cnt num">{{ r.cnt }}</td>
-                  <td class="c-money num" :class="{ 'v-zero': !Number(r.amount) }">{{ fmtFull(r.amount) }}</td>
-                  <td class="c-trend"><button class="bs-trend-btn" @click="openIncomeTrend(r)">{{ $t('查看') }}</button></td>
-                </tr>
-                <tr v-if="!incomeDetail.rows.length">
-                  <td colspan="5" class="bs-empty">{{ $t('暂无数据') }}</td>
-                </tr>
-              </tbody>
-              <tfoot v-if="incomeDetail.rows.length">
-                <tr>
-                  <td colspan="3">{{ $t('合计') }}</td>
-                  <td class="c-money num">{{ fmtFull(incomeDetail.total) }}</td>
-                  <td class="c-trend"></td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 产值趋势弹窗：单项目收入/支出/盈利折线（默认盈利，可多选）；当月卡按月、当年卡按年、昨日卡按日并可切月 -->
-    <div class="bs-mask bs-mask-top" :class="{ show: !!incomeTrend }" @click.self="closeIncomeTrend">
-      <div class="bs-modal bs-modal-wide" v-if="incomeTrend">
-        <div class="bs-modal-head">
-          <div>
-            <h2>{{ incomeTrend.is_platform ? $t('平台收入') : incomeTrend.project_name }} · {{ $t('产值趋势') }} · {{ trendModeLabel }}</h2>
-            <div class="bs-modal-loc">
-              <span class="bs-badge b-op num">{{ incomeTrend.rows.length }}{{ trendUnitLabel }}</span>
-              <span style="margin-left:8px">{{ $t('收入') }}: <b class="num" style="color:#2dd4bf">Rp {{ fmtFull(incomeTrend.total) }}</b></span>
-              <span style="margin-left:8px">{{ $t('支出') }}: <b class="num" style="color:#ef5350">Rp {{ fmtFull(incomeTrend.cost_total) }}</b></span>
-              <span style="margin-left:8px">{{ $t('盈利') }}: <b class="num" :style="{ color: Number(incomeTrend.profit_total) < 0 ? '#f43f5e' : '#ffc84d' }">Rp {{ fmtFull(incomeTrend.profit_total) }}</b></span>
-            </div>
-          </div>
-          <button class="bs-close" @click="closeIncomeTrend">×</button>
-        </div>
-        <div class="bs-modal-body">
-          <div class="bs-month-bar">
-            <template v-if="trendMode === 'day'">
-              <button class="bs-month-btn" :disabled="!canPrevMonth" @click="shiftMonth(-1)" :title="$t('上一月')">‹</button>
-              <span class="bs-month-txt num">{{ incomeTrend.month }}</span>
-              <button class="bs-month-btn" :disabled="!canNextMonth" @click="shiftMonth(1)" :title="$t('下一月')">›</button>
-            </template>
-            <template v-else-if="trendMode === 'month'">
-              <button class="bs-month-btn" :disabled="!canPrevYear" @click="shiftYear(-1)" :title="$t('上一年')">‹</button>
-              <span class="bs-month-txt num">{{ incomeTrend.year }}</span>
-              <button class="bs-month-btn" :disabled="!canNextYear" @click="shiftYear(1)" :title="$t('下一年')">›</button>
-            </template>
-            <!-- 折线口径：默认仅盈利，可叠加收入/支出（至少保留一条） -->
-            <div class="bs-metric-chips">
-              <button v-for="s in trendSeriesDefs" :key="s.key" class="bs-metric-chip"
-                :class="{ on: trendMetrics[s.key] }" :style="{ '--c': s.color }" @click="toggleMetric(s.key)">
-                <i></i>{{ s.label }}
-              </button>
-            </div>
-            <span class="bs-month-range num">{{ trendRangeText }}</span>
-          </div>
-          <!-- 图表容器只能由 ECharts 管控，空态遮罩必须放在外层，避免 Vue 与 ECharts 争抢子节点 -->
-          <div class="bs-trend-body" v-loading="trendLoading">
-            <div class="bs-trend-chart" ref="dayChartRef"></div>
-            <div v-if="!trendLoading && trendEmpty" class="bs-chart-empty">{{ $t('暂无收支数据') }}</div>
           </div>
         </div>
       </div>
@@ -366,7 +249,7 @@
           <button class="bs-close" @click="selected = null">×</button>
         </div>
         <div class="bs-modal-body">
-          <div class="bs-detail-wrap" v-loading="projectMonthlyLoading">
+          <div class="bs-detail-wrap" :style="{ '--rows': (projectMonthly?.rows?.length || 0) + 2 }" v-loading="projectMonthlyLoading">
             <table class="bs-eq-table bs-detail-table">
               <thead>
                 <tr>
@@ -404,8 +287,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
-import { DataBoard, Right } from '@element-plus/icons-vue'
+import { ref, computed, inject, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
+import { Right } from '@element-plus/icons-vue'
+import OutputOverview from '../components/OutputOverview.vue'
+import GroupLogo from '../components/GroupLogo.vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -446,6 +331,7 @@ const handleCommand = (command: string) => {
 }
 
 const screenRef = ref<HTMLElement>()
+const groupLogoInSidebar = inject('groupLogoInSidebar', false)
 const isFs = ref(false)
 const loading = ref(false)
 const updateTime = ref('-')
@@ -506,219 +392,6 @@ const REGION_COLORS: Record<string, string> = {
   '邦加勿里洞': '#93c5fd', '努沙登加拉': '#fda4af', '未分配': '#7a8699'
 }
 const regionColor = (r: string) => REGION_COLORS[r] || '#93a5bb'
-
-/* ============ 产值总览：昨日/当月/当年三卡，点击下钻各项目明细 ============ */
-const incomeCards = computed(() => [
-  { key: 'yesterday', label: t('昨日总收入'), color: '#2dd4bf', total: Number(incomeStats.value.yesterday || 0), period: incomeStats.value.yesterday_date || '' },
-  { key: 'month', label: t('当月总收入'), color: '#4a9eff', total: Number(incomeStats.value.month || 0), period: incomeStats.value.cur_month || '' },
-  { key: 'year', label: t('当年总收入'), color: '#ffc84d', total: Number(incomeStats.value.year || 0), period: String(incomeStats.value.cur_year || '') },
-])
-
-const incomeDetail = ref<any>(null)
-const incomeLoading = ref(false)
-
-/* 产值明细「趋势」：单项目逐日收入/支出/盈利 + 月份切换 */
-const incomeTrend = ref<any>(null)
-const trendLoading = ref(false)
-const dayChartRef = ref<HTMLElement>()
-let dayChart: echarts.ECharts | null = null
-
-// 折线口径：默认只看盈利，可叠加收入/支出（至少保留一条）
-const TREND_SERIES = [
-  { key: 'profit', label: '盈利', color: '#ffc84d' },
-  { key: 'income', label: '收入', color: '#2dd4bf' },
-  { key: 'cost', label: '支出', color: '#ef5350' }
-]
-const trendMetrics = ref<Record<string, boolean>>({ profit: true, income: false, cost: false })
-const trendSeriesDefs = computed(() => TREND_SERIES.map(s => ({ ...s, label: t(s.label) })))
-const toggleMetric = (key: string) => {
-  if (trendMetrics.value[key] && Object.values(trendMetrics.value).filter(Boolean).length === 1) return
-  trendMetrics.value[key] = !trendMetrics.value[key]
-  renderDayChart()
-}
-
-// 默认月份：明细期间所在月（年卡/昨日卡均取所在月），无则当月
-const periodMonth = () => {
-  const p = String(incomeDetail.value?.period || '')
-  const hit = p.match(/\d{4}-\d{2}/)
-  if (hit) return hit[0]
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-}
-
-const canPrevMonth = computed(() => !!incomeTrend.value && incomeTrend.value.mode === 'day' && incomeTrend.value.month > incomeTrend.value.min_month)
-const canNextMonth = computed(() => !!incomeTrend.value && incomeTrend.value.mode === 'day' && incomeTrend.value.month < incomeTrend.value.max_month)
-// 按月粒度：可切换年份（项目起始年 ~ 当前年）
-const canPrevYear = computed(() => !!incomeTrend.value && incomeTrend.value.mode === 'month' && !!incomeTrend.value.min_year && String(incomeTrend.value.year) > String(incomeTrend.value.min_year))
-const canNextYear = computed(() => !!incomeTrend.value && incomeTrend.value.mode === 'month' && !!incomeTrend.value.max_year && String(incomeTrend.value.year) < String(incomeTrend.value.max_year))
-
-// 趋势粒度跟随下钻的产值卡：当月→按月、当年→按年、昨日→逐日（可切月）
-const trendMode = computed<'day' | 'month' | 'year'>(() => {
-  const m = incomeTrend.value?.mode
-  return m === 'month' || m === 'year' ? m : 'day'
-})
-const trendModeLabel = computed(() => t(trendMode.value === 'day' ? '按日' : trendMode.value === 'month' ? '按月' : '按年'))
-const trendUnitLabel = computed(() => t(trendMode.value === 'day' ? '天' : trendMode.value === 'month' ? '个月' : '年'))
-const trendRangeText = computed(() => {
-  const d = incomeTrend.value
-  if (!d) return ''
-  return trendMode.value === 'day' ? `${d.min_month} ~ ${d.max_month}` : `${d.start} ~ ${d.end}`
-})
-// 期间内收入与支出均为 0（如昨日无产值项目）：图表无意义，显示空态
-const trendEmpty = computed(() => {
-  const rows = incomeTrend.value?.rows || []
-  return rows.length === 0 || rows.every((r: any) => !Number(r.amount) && !Number(r.cost))
-})
-
-const renderDayChart = () => {
-  if (!dayChartRef.value || !incomeTrend.value) return
-  // 全 0 无意义数据：销毁图表，只留空态文案（切到有数据的期间时重新 init）
-  if (trendEmpty.value) {
-    dayChart?.dispose()
-    dayChart = null
-    return
-  }
-  dayChart = dayChart || echarts.init(dayChartRef.value)
-  const rows = incomeTrend.value.rows || []
-  const mode = trendMode.value
-  // 横轴：逐日为日、按月为 MM、按年为 YYYY（tooltip 里展示完整期间）
-  const xLabel = (d: string) => mode === 'day' ? String(d).slice(8) : mode === 'month' ? String(d).slice(5) : String(d)
-  const val = (r: any, key: string) => key === 'income' ? Number(r.amount || 0) : Number(r[key] || 0)
-  const series = TREND_SERIES.filter(s => trendMetrics.value[s.key]).map(s => ({
-    name: t(s.label), type: 'line', smooth: 0.2, showSymbol: true, symbolSize: 4,
-    data: rows.map((r: any) => val(r, s.key)),
-    itemStyle: { color: s.color },
-    lineStyle: { width: 2, color: s.color, shadowBlur: 8, shadowColor: s.color }
-  }))
-  dayChart.setOption({
-    grid: { left: 58, right: 14, top: 24, bottom: 22 },
-    tooltip: {
-      trigger: 'axis', backgroundColor: 'rgba(15,22,32,.95)', borderColor: '#2f4158',
-      textStyle: { color: '#eaf1f9', fontSize: 11 },
-      formatter: (ps: any) => {
-        const arr = Array.isArray(ps) ? ps : [ps]
-        const idx = arr[0]?.dataIndex ?? 0
-        const title = rows[idx]?.date || arr[0]?.axisValue || ''
-        return [`<b style="color:#eaf1f9">${title}</b>`]
-          .concat(arr.map((p: any) => `${p.marker}${p.seriesName}: Rp ${fmtFull(p.value)}`))
-          .join('<br/>')
-      }
-    },
-    xAxis: {
-      type: 'category', boundaryGap: mode !== 'day', data: rows.map((r: any) => xLabel(r.date)),
-      ...DARK_AXIS, splitLine: { show: false }
-    },
-    yAxis: { type: 'value', ...DARK_AXIS, axisLabel: { color: '#93a5bb', fontSize: 10, formatter: (v: number) => fmt(v) } },
-    series
-  }, true)
-  dayChart.resize()
-}
-
-const disposeDayChart = () => {
-  dayChart?.dispose()
-  dayChart = null
-}
-
-const loadIncomeTrend = async () => {
-  const cur = incomeTrend.value
-  if (!cur) return
-  trendLoading.value = true
-  try {
-    if (cur.mode === 'day') {
-      const res: any = await reportApi.getBigscreenIncomeDaily({
-        project_id: cur.project_id, month: cur.month, is_platform: cur.is_platform ? 1 : 0
-      })
-      const d = res.data || {}
-      incomeTrend.value = {
-        ...cur,
-        project_name: d.project_name || cur.project_name,
-        rows: d.rows || [], total: Number(d.total || 0), cnt: Number(d.cnt || 0),
-        cost_total: Number(d.cost_total || 0), profit_total: Number(d.profit_total || 0),
-        min_month: d.min_month || cur.min_month, max_month: d.max_month || cur.max_month
-      }
-    } else {
-      // 按月/按年：与产值卡的期间粒度一致（按月可切换年份，按年展示全区间）
-      const res: any = await reportApi.getBigscreenIncomeTrend({
-        project_id: cur.project_id, granularity: cur.mode, year: cur.year, is_platform: cur.is_platform ? 1 : 0
-      })
-      const d = res.data || {}
-      incomeTrend.value = {
-        ...cur,
-        project_name: d.project_name || cur.project_name,
-        rows: d.rows || [], total: Number(d.total || 0), cnt: Number(d.cnt || 0),
-        cost_total: Number(d.cost_total || 0), profit_total: Number(d.profit_total || 0),
-        start: d.start || '', end: d.end || '',
-        year: d.year || cur.year, min_year: d.min_year || cur.min_year, max_year: d.max_year || cur.max_year
-      }
-    }
-  } catch (e) {
-    console.error('加载产值趋势失败', e)
-    incomeTrend.value = { ...cur, rows: [], total: 0, cnt: 0, cost_total: 0, profit_total: 0 }
-  } finally {
-    trendLoading.value = false
-    nextTick(renderDayChart)
-  }
-}
-
-const openIncomeTrend = (row: any) => {
-  // 粒度跟随打开明细的产值卡：当月→按月、当年→按年、昨日→逐日；每次打开重置为仅盈利
-  const cardKey = incomeDetail.value?.key
-  const mode: 'day' | 'month' | 'year' = cardKey === 'month' ? 'month' : cardKey === 'year' ? 'year' : 'day'
-  trendMetrics.value = { profit: true, income: false, cost: false }
-  incomeTrend.value = {
-    project_id: row.project_id, project_code: row.project_code,
-    project_name: row.is_platform ? t('平台收入') : row.project_name,
-    is_platform: row.is_platform ? 1 : 0, mode,
-    month: periodMonth(), rows: [], total: 0, cnt: 0, cost_total: 0, profit_total: 0,
-    min_month: periodMonth(), max_month: periodMonth(), start: '', end: '',
-    year: String(new Date().getFullYear()), min_year: '', max_year: ''
-  }
-  loadIncomeTrend()
-}
-
-const shiftYear = (delta: number) => {
-  if (!incomeTrend.value || incomeTrend.value.mode !== 'month') return
-  if (delta < 0 && !canPrevYear.value) return
-  if (delta > 0 && !canNextYear.value) return
-  const next = String(Number(incomeTrend.value.year) + delta)
-  incomeTrend.value = { ...incomeTrend.value, year: next, rows: [], total: 0, cnt: 0, cost_total: 0, profit_total: 0 }
-  loadIncomeTrend()
-}
-
-const shiftMonth = (delta: number) => {
-  if (!incomeTrend.value) return
-  if (delta < 0 && !canPrevMonth.value) return
-  if (delta > 0 && !canNextMonth.value) return
-  const [y, m] = incomeTrend.value.month.split('-').map(Number)
-  const d = new Date(y, m - 1 + delta, 1)
-  incomeTrend.value = { ...incomeTrend.value, month: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, rows: [], total: 0, cnt: 0, cost_total: 0, profit_total: 0 }
-  loadIncomeTrend()
-}
-
-const closeIncomeTrend = () => {
-  incomeTrend.value = null
-  disposeDayChart()
-}
-
-const closeIncomeDetail = () => {
-  closeIncomeTrend()
-  incomeDetail.value = null
-}
-
-const openIncomeDetail = async (card: any) => {
-  incomeDetail.value = { title: card.label, key: card.key, period: card.period, rows: [], total: 0 }
-  incomeLoading.value = true
-  try {
-    const res: any = await reportApi.getBigscreenIncomeDetail(card.key)
-    const d = res.data || {}
-    incomeDetail.value = { title: card.label, key: card.key, period: card.period, rows: d.rows || [], total: Number(d.total || 0) }
-  } catch (e) {
-    console.error('加载收入明细失败', e)
-    incomeDetail.value = null
-  } finally {
-    incomeLoading.value = false
-  }
-}
 
 const assetCards = computed(() => [
   { key: 'total', labelKey: '设备总数', label: t('设备总数'), value: ov.value.equipment?.total || 0, color: '#4a9eff', unit: t('台') },
@@ -936,7 +609,7 @@ const renderCharts = () => {
 }
 
 const resizeAll = () => {
-  trendChart?.resize(); equipChart?.resize(); catChart?.resize(); dayChart?.resize()
+  trendChart?.resize(); equipChart?.resize(); catChart?.resize()
   map?.invalidateSize()
 }
 
@@ -1052,12 +725,8 @@ onBeforeUnmount(() => {
   content: ""; position: absolute; left: 50%; bottom: -1px; transform: translateX(-50%);
   width: 460px; height: 2px; background: linear-gradient(90deg, transparent, var(--bs-brand), transparent);
 }
-.bs-brand { display: flex; align-items: center; gap: 10px; }
-.bs-logo {
-  width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(135deg, #f5a623, #d9820f); color: #10151c;
-  box-shadow: 0 0 18px rgba(245, 166, 35, .35);
-}
+.bs-brand { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.bs-logo { width: 154px; flex-shrink: 0; }
 .bs-brand h1 { font-size: 17px; font-weight: 700; letter-spacing: 1px; color: var(--bs-txt); line-height: 1.2; }
 .bs-sub { font-size: 10px; color: var(--bs-txt2); letter-spacing: 2px; }
 .bs-top-right { display: flex; align-items: center; gap: 14px; }
@@ -1151,7 +820,7 @@ onBeforeUnmount(() => {
 .bs-stage {
   flex: 1; min-height: 0; display: grid;
   grid-template-columns: 280px 1fr 320px;
-  grid-template-rows: 1fr 210px;
+  grid-template-rows: minmax(0, 1fr) clamp(210px, 72px + 21px * var(--rows), 34vh);
   gap: 10px; padding: 10px;
 }
 .bs-panel {
@@ -1172,8 +841,9 @@ onBeforeUnmount(() => {
 .bs-panel-title .en { font-size: 10px; color: var(--bs-txt3); font-weight: 400; letter-spacing: 1.5px; margin-left: auto; }
 
 /* 左栏 */
-.bs-col-left { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; min-height: 0; }
-/* 收入总览面板撑满左栏剩余高度：下边缘与中栏地图对齐 */
+.bs-col-left { container: left-rail / size; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; min-height: 0; }
+/* 产值总览面板撑满左栏剩余高度，下边缘与地图对齐 */
+.bs-col-left > .bs-panel:first-child { flex-shrink: 0; }
 .bs-col-left > .bs-panel:last-child { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .bs-kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .bs-kpi { background: var(--bs-panel2); border: 1px solid var(--bs-line); border-radius: 8px; padding: 9px 11px 7px; }
@@ -1185,40 +855,24 @@ onBeforeUnmount(() => {
 .bs-kpi.c-blue .bs-k-val { color: #4a9eff; }
 .bs-kpi.c-red .bs-k-val { color: #ef5350; }
 
-.bs-income-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
-.bs-inc-card {
-  flex: 1; min-height: 62px; display: flex; flex-direction: column;
-  background: linear-gradient(135deg, rgba(30, 42, 58, .85), rgba(15, 22, 32, .92));
-  border: 1px solid var(--bs-line); border-radius: 8px; padding: 9px 12px 8px;
-  position: relative; overflow: hidden; cursor: pointer;
-  transition: transform .18s, border-color .18s, box-shadow .18s;
+/* 根据地图同一行的实际高度收紧项目区，让三个产值入口都保留足够空间。 */
+@container left-rail (max-height: 410px) {
+  .bs-col-left > .bs-panel { padding: 8px; }
+  .bs-col-left .bs-kpi { padding: 5px 6px; }
+  .bs-col-left .bs-kpi-grid { gap: 5px; }
+  .bs-col-left .bs-k-val { font-size: 15px; margin-top: 1px; }
+  .bs-col-left .bs-panel-title { margin-bottom: 5px; }
 }
-.bs-inc-card::before {
-  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
-  background: var(--c); box-shadow: 0 0 10px var(--c);
+@container left-rail (max-height: 340px) {
+  .bs-col-left > .bs-panel { padding: 6px; }
+  .bs-col-left .bs-kpi { padding: 2px 5px; }
+  .bs-col-left .bs-k-val { font-size: 13px; margin-top: 0; }
+  .bs-col-left .bs-panel-title { line-height: 15px; margin-bottom: 4px; }
+  .bs-col-left .bs-k-label { line-height: 13px; }
 }
-/* 右下角同色晕光：高卡不显空旷，色彩取自各期间主色 */
-.bs-inc-card::after {
-  content: ""; position: absolute; right: -34px; bottom: -46px; width: 150px; height: 150px;
-  background: radial-gradient(circle, var(--c) 0%, transparent 70%); opacity: .12; pointer-events: none;
+@container left-rail (max-height: 270px) {
+  .bs-col-left > .bs-panel:last-child { flex: none; min-height: 165px; }
 }
-.bs-inc-card:hover { transform: translateY(-2px); border-color: var(--c); box-shadow: 0 8px 20px rgba(0, 0, 0, .4); }
-.bs-inc-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.bs-inc-label { font-size: 11px; color: var(--bs-txt2); letter-spacing: .5px; }
-.bs-inc-period {
-  font-size: 10px; color: var(--bs-txt3); border: 1px solid var(--bs-line);
-  border-radius: 4px; padding: 1px 6px; white-space: nowrap;
-}
-.bs-inc-val {
-  font-size: 20px; font-weight: 700; line-height: 1.25; margin: auto 0;
-  color: var(--c); text-shadow: 0 0 16px var(--c); white-space: nowrap;
-}
-.bs-inc-u { font-size: 11px; color: var(--bs-txt3); margin-left: 3px; font-weight: 400; text-shadow: none; }
-.bs-inc-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 2px; }
-.bs-inc-hint { font-size: 10px; color: var(--bs-txt3); transition: color .18s; }
-.bs-inc-arrow { font-size: 12px; color: var(--c); transition: transform .18s; }
-.bs-inc-card:hover .bs-inc-arrow { transform: translateX(3px); }
-.bs-inc-card:hover .bs-inc-hint { color: var(--bs-txt2); }
 
 /* 中栏地图 */
 .bs-col-map { display: flex; flex-direction: column; min-height: 0; }
@@ -1255,7 +909,17 @@ onBeforeUnmount(() => {
   background: var(--bs-brand); color: #10151c; border-color: var(--bs-brand);
   font-weight: 700; box-shadow: 0 0 12px rgba(245, 166, 35, .3);
 }
-.bs-table-wrap { flex: 1; overflow: auto; }
+.bs-table-wrap { flex: 1; overflow: auto; container-type: size; }
+.bs-table-wrap table { table-layout: fixed; }
+.bs-col-table .bs-table-wrap table :is(th, td) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  height: clamp(21px, (100cqh - 2px) / var(--rows), 32px);
+  padding-block: 0;
+}
+.bs-table-wrap :is(.bs-badge, .bs-region-tag) { line-height: 15px; }
+.bs-table-wrap th:is(:nth-child(2), :nth-child(3), :nth-child(5)) { width: 19%; }
+.bs-table-wrap th:is(:nth-child(7), :nth-child(8)) { width: 7%; }
 .bs-col-table table :is(th, td),
 .bs-detail-table tr :is(th, td) {
   border: 1px solid var(--bs-line2);
@@ -1299,6 +963,10 @@ onBeforeUnmount(() => {
 .bs-modal-wide { width: min(940px, 92vw); }
 .bs-detail-wrap { max-height: 60vh; overflow: auto; border: 1px solid var(--bs-line); border-radius: 8px; }
 .bs-detail-table { table-layout: fixed; width: 100%; }
+.bs-detail-wrap .bs-detail-table tr :is(th, td) {
+  padding-block: 0;
+  height: clamp(21px, (60vh - 5px) / var(--rows), 29px);
+}
 .bs-detail-table thead th {
   padding-inline: 10px; color: var(--bs-txt3); font-weight: 500; font-size: 11px;
   position: sticky; top: 0; background: var(--bs-panel2); z-index: 2; white-space: nowrap;
@@ -1332,52 +1000,17 @@ onBeforeUnmount(() => {
 .bs-detail-table td.v-type-idle { color: #f43f5e; font-weight: 600; }
 .bs-detail-table td.v-type-fault { color: #ef5350; font-weight: 600; }
 .bs-detail-table .c-date { width: 110px; }
-.bs-detail-table .c-pname { width: 240px; }
-.bs-detail-table .c-cnt { width: 64px; text-align: center; }
 .bs-detail-table tfoot td {
   position: sticky; bottom: 0; background: var(--bs-panel2);
   border-top: 1px solid var(--bs-line2); color: var(--bs-txt); font-weight: 700;
 }
 .bs-detail-table .c-model, .bs-detail-table .c-name, .bs-detail-table .c-project,
-.bs-detail-table .c-type, .bs-detail-table .c-method, .bs-detail-table .c-pname,
+.bs-detail-table .c-type, .bs-detail-table .c-method,
 .bs-detail-table .c-loc {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .bs-detail-table th.c-period, .bs-detail-table td.c-period { text-align: center; }
-/* 产值明细「趋势」列：查看按钮 + 叠加在其上的逐日趋势弹窗 */
-.bs-detail-table .c-trend { width: 88px; text-align: center; }
 .bs-detail-table .c-week { width: 84px; text-align: center; }
-.bs-trend-btn {
-  font-size: 11px; padding: 2px 10px; border-radius: 4px; cursor: pointer;
-  background: rgba(74, 158, 255, .12); color: #4a9eff; border: 1px solid rgba(74, 158, 255, .45);
-  transition: all .15s;
-}
-.bs-trend-btn:hover { background: rgba(74, 158, 255, .22); color: #93c5fd; border-color: #4a9eff; }
-/* 趋势弹窗叠在产值明细弹窗之上 */
-.bs-mask-top { z-index: 3060; }
-.bs-month-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-.bs-month-btn {
-  width: 24px; height: 24px; line-height: 1; border-radius: 5px; cursor: pointer; font-size: 15px;
-  background: var(--bs-panel2); color: var(--bs-txt2); border: 1px solid var(--bs-line); transition: all .15s;
-}
-.bs-month-btn:hover:not(:disabled) { color: var(--bs-brand2); border-color: var(--bs-brand); }
-.bs-month-btn:disabled { opacity: .35; cursor: not-allowed; }
-.bs-month-txt { font-size: 14px; font-weight: 700; color: var(--bs-txt); letter-spacing: .5px; }
-.bs-month-range { margin-left: auto; font-size: 11px; color: var(--bs-txt3); }
-.bs-trend-body { flex: 1; min-height: 0; height: clamp(320px, 56vh, 560px); position: relative; }
-.bs-trend-chart { position: absolute; inset: 0; }
-.bs-chart-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--bs-txt3); pointer-events: none; }
-/* 折线口径切换：默认盈利亮起，可叠加收入/支出 */
-.bs-metric-chips { display: flex; gap: 6px; margin-left: 12px; }
-.bs-metric-chip {
-  display: inline-flex; align-items: center; gap: 5px; font-size: 11px; padding: 3px 10px;
-  border-radius: 12px; cursor: pointer; background: var(--bs-panel2);
-  border: 1px solid var(--bs-line); color: var(--bs-txt3); transition: all .15s;
-}
-.bs-metric-chip i { width: 6px; height: 6px; border-radius: 50%; background: var(--c); opacity: .4; transition: all .15s; }
-.bs-metric-chip:hover { color: var(--bs-txt2); border-color: var(--c); }
-.bs-metric-chip.on { color: var(--c); border-color: var(--c); box-shadow: 0 0 10px -4px var(--c); }
-.bs-metric-chip.on i { opacity: 1; box-shadow: 0 0 8px var(--c); }
 .bs-modal-head {
   padding: 16px 20px; border-bottom: 1px solid var(--bs-line); display: flex;
   justify-content: space-between; align-items: flex-start;
@@ -1427,37 +1060,29 @@ onBeforeUnmount(() => {
   .bs-a-card.is-long .bs-a-v { font-size: 15px; }
 }
 
+@media (max-width: 1250px) {
+  .bs-sub { display: none; }
+  .bs-top-right { gap: 8px; }
+  .bs-brand { gap: 10px; }
+}
+
 @media (max-width: 1280px) {
   .bs-stage { grid-template-columns: 240px 1fr 280px; }
   .bs-asset-bar { grid-template-columns: repeat(5, 1fr); }
   .bs-a-l { font-size: 10px; }
   .bs-a-v { font-size: 18px; }
   .bs-a-card.is-long .bs-a-v { font-size: 16px; }
-  .bs-inc-val { font-size: 17px; }
-}
-
-/* 高视口：收入卡拉高后放大金额与标签，保持大屏读数张力 */
-@media (min-height: 900px) and (min-width: 1281px) {
-  .bs-inc-card { padding: 12px 14px; }
-  .bs-inc-label { font-size: 12px; }
-  .bs-inc-val { font-size: 26px; }
-  .bs-inc-hint { font-size: 10px; }
 }
 
 /* 低视口（笔记本 768 高）：压缩左栏与底部表格高度，保证收入三卡整屏可见不被滚动裁切 */
 @media (max-height: 860px) {
-  .bs-stage { grid-template-rows: 1fr 176px; }
+  /* 为左右栏至少预留 290px，项目列表按剩余空间调整。 */
+  .bs-stage { grid-template-rows: minmax(0, 1fr) min(clamp(176px, 72px + 21px * var(--rows), 32vh), max(135px, 100% - 300px)); }
   .bs-panel { padding: 10px; }
   .bs-panel-title { margin-bottom: 8px; font-size: 12px; }
   .bs-kpi { padding: 6px 9px 5px; }
   .bs-k-label { font-size: 10px; }
   .bs-k-val { font-size: 16px; }
-  .bs-income-list { gap: 6px; }
-  .bs-inc-card { padding: 6px 10px 5px; min-height: 56px; }
-  .bs-inc-label { font-size: 10px; }
-  .bs-inc-val { font-size: 16px; margin: 2px 0; }
-  .bs-inc-foot { margin-top: 1px; }
-  .bs-inc-hint { font-size: 9px; }
 }
 </style>
 

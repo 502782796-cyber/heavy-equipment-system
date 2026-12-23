@@ -134,11 +134,10 @@
           <span class="panel-sub">{{ $t('当日合计：') }}<b class="num">{{ dayUsageText }}</b></span>
         </div>
         <div class="table-wrap">
-          <el-table border
+          <AdaptiveTable border
             :data="pagedEquipmentList"
             v-loading="loading"
             stripe
-            class="fixed-row-table"
             height="100%"
           >
             <el-table-column prop="equipment_code" :label="$t('设备编号')" :width="compact ? 84 : 100" />
@@ -187,7 +186,7 @@
                 <el-input v-model="row.remarks" size="small" :placeholder="$t('备注')" clearable />
               </template>
             </el-table-column>
-          </el-table>
+          </AdaptiveTable>
         </div>
         <div class="bottom-bar">
           <span class="page-total">{{ $t('共 {n} 条', { n: equipmentList.length }) }}</span>
@@ -216,11 +215,10 @@
           <span class="date-chip num">{{ selectedDate || $t('未选择日期') }}</span>
         </div>
         <div class="table-wrap">
-          <el-table border
+          <AdaptiveTable border
             :data="daySummary.data"
             v-loading="dayLoading"
             stripe
-            class="fixed-row-table"
             height="100%"
             :empty-text="$t('提交当日工作后生成当日产值')"
           >
@@ -237,7 +235,7 @@
                 <span v-else class="muted-text">{{ $t('未提交') }}</span>
               </template>
             </el-table-column>
-          </el-table>
+          </AdaptiveTable>
         </div>
         <div class="right-bottom-bar">
           <div class="total-label">
@@ -259,12 +257,11 @@
           </div>
         </div>
         <div class="table-wrap">
-          <el-table
+          <AdaptiveTable
             :data="monthSummary.data"
             v-loading="monthLoading"
             stripe
             border
-            class="fixed-row-table"
             height="100%"
             :empty-text="$t('暂无数据')"
           >
@@ -280,7 +277,7 @@
                 <span class="amount-text">{{ formatAmount(row.total_amount) }}</span>
               </template>
             </el-table-column>
-          </el-table>
+          </AdaptiveTable>
         </div>
         <div class="right-bottom-bar">
           <div class="total-label">
@@ -400,7 +397,7 @@
       </div>
 
       <!-- 结算单表格 -->
-      <el-table stripe
+      <AdaptiveTable stripe
         :data="previewTableData"
         border
         class="preview-table"
@@ -485,7 +482,7 @@
             <span v-else style="font-size: 13px; color: #303133; text-align: center; display: block;">{{ formatNumber(row.sub_total) }}</span>
           </template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
 
       <!-- 预览操作按钮 -->
       <div class="preview-actions">
@@ -502,6 +499,7 @@
 </template>
 
 <script setup lang="ts">
+import AdaptiveTable from '../components/AdaptiveTable.vue'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
@@ -1596,12 +1594,11 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .settlement-page {
-  /* 顶部导航 60px + 主区上下内边距 40px，避免出现多余的纵向滚动条 */
-  height: calc(100vh - 100px);
+  height: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding: 0 16px 12px;
+  padding: 0;
 }
 
 .toolbar {
@@ -1792,16 +1789,6 @@ onBeforeUnmount(() => {
   color: #909399;
 }
 
-.fixed-row-table :deep(.el-table__body td),
-.fixed-row-table :deep(.el-table__header th) {
-  height: 40px !important;
-  padding: 4px 0 !important;
-}
-
-.fixed-row-table :deep(.el-table__row) {
-  height: 40px !important;
-}
-
 .tri-container {
   flex: 1;
   display: flex;
@@ -1824,19 +1811,19 @@ onBeforeUnmount(() => {
 /* 左：当日填报（列多，占最大弹性宽度；窄屏备注列可横向滚动触及） */
 .tri-left {
   flex: 1.4 1 0;
-  min-width: 400px;
+  min-width: min(400px, 40%);
 }
 
 /* 中：当日产值（三列窄表） */
 .tri-mid {
   flex: 0.9 1 0;
-  min-width: 260px;
+  min-width: min(260px, 25%);
 }
 
 /* 右：月度项目产值（四列 + 月份切换） */
 .tri-right {
   flex: 1.1 1 0;
-  min-width: 300px;
+  min-width: min(300px, 29%);
 }
 
 /* 中/右表金额列收紧字号，保证笔记本宽度下数值完整可读 */
@@ -2021,7 +2008,7 @@ onBeforeUnmount(() => {
 }
 
 /* 窄屏 / 矮屏：三表堆叠、页面整体滚动，避免表格被压没 */
-@media (max-width: 1280px), (max-height: 640px) {
+@media (max-width: 1199px), (max-height: 640px) {
   .settlement-page {
     height: auto;
     overflow: visible;

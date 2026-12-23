@@ -53,7 +53,7 @@
       </div>
 
       <!-- 表格 -->
-      <el-table border :data="paginatedPersonnelList" v-loading="loading" stripe show-overflow-tooltip class="compact-table" style="width: 100%" :default-sort="{ prop: 'created_at', order: 'descending' }">
+      <AdaptiveTable border :data="paginatedPersonnelList" v-loading="loading" stripe show-overflow-tooltip class="compact-table" style="width: 100%" :default-sort="{ prop: 'created_at', order: 'descending' }">
         <el-table-column prop="employee_id" :label="$t('工号')" :width="cw.employee_id" fixed />
         <el-table-column prop="name" :label="$t('姓名')" :width="cw.name" fixed />
         <el-table-column prop="gender" :label="$t('性别')" :min-width="cw.gender" />
@@ -97,7 +97,7 @@
             <el-tag v-else size="small" type="info">{{ $t('已离职') }}</el-tag>
           </template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
       <!-- 分页器 -->
       <div class="pagination-container">
         <el-pagination
@@ -393,7 +393,7 @@
           </div>
           <el-progress v-if="costSummary?.threshold != null" :percentage="Math.min(costPercent, 100)" :status="costOver ? 'exception' : undefined" :stroke-width="8" :show-text="false" />
         </div>
-        <el-table stripe :data="costSummary?.records || []" border size="small" max-height="300" class="pc-table">
+        <AdaptiveTable stripe :data="costSummary?.records || []" border size="small" max-height="300" class="pc-table">
           <el-table-column prop="cost_date" :label="$t('日期')" width="100" />
           <el-table-column :label="$t('类型')" width="100">
             <template #default="{ row }">{{ $t(row.expense_type) }}</template>
@@ -404,7 +404,7 @@
           <el-table-column prop="description" :label="$t('说明')" min-width="180" show-overflow-tooltip />
           <el-table-column prop="created_by" :label="$t('来源')" min-width="140" show-overflow-tooltip />
           <template #empty>{{ $t('暂无数据') }}</template>
-        </el-table>
+        </AdaptiveTable>
       </div>
       <template #footer>
         <el-button @click="showCostDialog = false">{{ $t('关闭') }}</el-button>
@@ -540,7 +540,7 @@
         <div class="cost-bottom" v-if="costCalendarData.totalDays > 0">
           <div class="cost-summary">
             <h4>{{ $t('月度项目归属统计') }}</h4>
-            <el-table stripe :data="costCalendarData.daysPerProject" size="small" border style="width: 100%">
+            <AdaptiveTable stripe :data="costCalendarData.daysPerProject" size="small" border style="width: 100%">
               <el-table-column prop="projectName" :label="$t('项目')" min-width="120">
                 <template #default="{ row }">
                   <span class="cost-legend-dot" :style="{ background: costProjectColor(row.projectName), marginRight: '6px' }"></span>
@@ -553,7 +553,7 @@
                   <span class="cost-money">Rp {{ formatMoney2(calcProjectAmount(row.days)) }}</span>
                 </template>
               </el-table-column>
-            </el-table>
+            </AdaptiveTable>
             <div class="cost-total-row">
               {{ $t('分摊合计：') }}<span class="cost-money">Rp {{ formatMoney2(monthlyTotal) }}</span>
             </div>
@@ -583,6 +583,7 @@
 </template>
 
 <script setup lang="ts">
+import AdaptiveTable from '../components/AdaptiveTable.vue'
 import { useI18n } from 'vue-i18n'
 const { t, locale } = useI18n()
 // 三语列宽/控件宽：按当前语言取实测像素值，保证信息完整不截断

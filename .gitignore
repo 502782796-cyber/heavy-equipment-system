@@ -41,3 +41,9 @@ tests/*测试报告*
 .vscode/
 .DS_Store
 __pycache__/
+# Privately decrypted deployment material
+release/*.sql
+release/*.cnf
+release/*.tar
+release/*.gz
+release/*.key

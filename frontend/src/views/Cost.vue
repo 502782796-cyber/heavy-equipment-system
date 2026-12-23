@@ -61,7 +61,7 @@
 
     <!-- 数据表格 -->
     <el-card class="table-card" shadow="hover">
-      <el-table border
+      <AdaptiveTable border
         :data="rawList" 
         stripe 
         v-loading="loading" 
@@ -120,7 +120,7 @@
             </el-button>
           </template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
 
       <!-- 分页器 -->
       <div class="pagination-container" v-if="total > 0">
@@ -260,6 +260,7 @@
 </template>
 
 <script setup lang="ts">
+import AdaptiveTable from '../components/AdaptiveTable.vue'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { ref, computed, onMounted, nextTick } from 'vue'

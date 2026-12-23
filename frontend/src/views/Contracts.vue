@@ -34,7 +34,7 @@
 
     <!-- 数据表格 -->
     <el-card class="table-card" shadow="hover">
-      <el-table border
+      <AdaptiveTable border
         :data="rawList"
         stripe
         v-loading="loading"
@@ -45,7 +45,7 @@
         <el-table-column type="expand">
           <template #default="{ row }">
             <div class="items-expand">
-              <el-table stripe :data="row.items || []" size="small" border :show-header="true">
+              <AdaptiveTable stripe :data="row.items || []" size="small" border :show-header="true">
                 <el-table-column prop="equipment_type_name" :label="$t('设备类型')" min-width="120" :formatter="dictCell" />
                 <el-table-column prop="quantity" :label="$t('台数')" width="80" align="center" />
                 <el-table-column prop="unit_price" :label="$t('单价 (Rp)')" width="140" align="right">
@@ -54,7 +54,7 @@
                 <el-table-column prop="line_total" :label="$t('小计 (Rp)')" width="150" align="right">
                   <template #default="scope">Rp {{ parseFloat(scope.row.line_total || 0).toLocaleString() }}</template>
                 </el-table-column>
-              </el-table>
+              </AdaptiveTable>
             </div>
           </template>
         </el-table-column>
@@ -110,7 +110,7 @@
             </el-button>
           </template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
 
       <!-- 分页器 -->
       <div class="pagination-container" v-if="total > 0">
@@ -284,7 +284,7 @@
           <AttachmentManager readonly :model-value="detailAttachments" />
         </el-descriptions-item>
         <el-descriptions-item :label="$t('设备明细')" :span="2">
-          <el-table stripe :data="detailData.items || []" size="small" border>
+          <AdaptiveTable stripe :data="detailData.items || []" size="small" border>
             <el-table-column type="index" label="#" width="50" align="center" />
             <el-table-column prop="equipment_type_name" :label="$t('设备类型')" min-width="120" :formatter="dictCell" />
             <el-table-column prop="quantity" :label="$t('台数')" width="80" align="center" />
@@ -294,7 +294,7 @@
             <el-table-column prop="line_total" :label="$t('小计 (Rp)')" width="150" align="right">
               <template #default="{ row }">Rp {{ parseFloat(row.line_total || 0).toLocaleString() }}</template>
             </el-table-column>
-          </el-table>
+          </AdaptiveTable>
           <div class="detail-items-total">
             {{ $t('总台数') }}：<b>{{ detailTotalQuantity }}</b>　
             {{ $t('设备总价 (Rp)') }}：<b class="total-text">Rp {{ parseFloat(detailData.total_price || 0).toLocaleString() }}</b>
@@ -311,6 +311,7 @@
 </template>
 
 <script setup lang="ts">
+import AdaptiveTable from '../components/AdaptiveTable.vue'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { ref, computed, onMounted, nextTick } from 'vue'

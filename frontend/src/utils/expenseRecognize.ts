@@ -36,7 +36,6 @@ export const EXPENSE_TYPE_CATEGORY: Record<string, string> = {
   SILO证办理: '其他支出',
   办公用品: '其他支出',
   设备租赁费: '其他支出',
-  其它费用: '其他支出',
   其他费用: '其他支出',
   房租水电费: '其他支出',
   '备用金/招待费': '其他支出',
@@ -71,8 +70,7 @@ const TYPE_KEYWORDS: Record<string, string[]> = {
   轮胎供应: ['轮胎', '外胎', '轮带', 'ban', 'tire', 'tyre'],
   设备折旧: ['折旧', '摊销', 'depreciation', 'penyusutan'],
   '设备租赁/维修保养': ['维修', '保养', '检修', 'servis', 'service', 'maintenance', 'perbaikan'],
-  其他费用: ['其他费用', '杂费', 'lain-lain', 'miscellaneous'],
-  其它费用: ['其它费用', '其他开支', 'biaya lainnya']
+  其他费用: ['其他费用', '其它费用', '其他开支', '杂费', 'lain-lain', 'biaya lainnya', 'miscellaneous']
 }
 
 // 支出类别关键词（类型未命中时的兜底）
@@ -197,10 +195,13 @@ const norm = (s: string) => String(s || '').toLowerCase().replace(/[\s\-_/·．.
 function extractType(text: string, typeOptions: string[]): { type: string; source: string } | null {
   const lower = text.toLowerCase()
   let best: { type: string; score: number; source: string } | null = null
-  for (const opt of typeOptions) {
+  for (const value of typeOptions) {
+    // 旧字典或历史票据中的异体写法只作为识别依据，回填统一费用类型。
+    const opt = value === '其它费用' ? '其他费用' : value
     let score = 0
     let source = ''
     if (lower.includes(opt.toLowerCase())) { score += 5; source = opt }
+    else if (opt === '其他费用' && lower.includes('其它费用')) { score += 5; source = '其它费用' }
     for (const kw of TYPE_KEYWORDS[opt] || []) {
       if (lower.includes(kw.toLowerCase())) { score += 1; if (!source) source = kw }
     }

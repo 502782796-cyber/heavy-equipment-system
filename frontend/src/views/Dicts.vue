@@ -47,7 +47,7 @@
         </div>
       </template>
 
-      <el-table stripe
+      <AdaptiveTable stripe
         v-loading="loading"
         :data="filteredItems"
         class="compact-table"
@@ -93,7 +93,7 @@
             <el-button link type="danger" size="small" :disabled="!isAdmin" @click="handleDelete(row)">{{ $t('删除') }}</el-button>
           </template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
 
       <div class="table-footer">
         <span class="sub-text">
@@ -149,6 +149,7 @@
 </template>
 
 <script setup lang="ts">
+import AdaptiveTable from '../components/AdaptiveTable.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'

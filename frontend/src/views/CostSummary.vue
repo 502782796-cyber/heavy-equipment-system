@@ -57,7 +57,7 @@
           class="table-card"
           :style="{ '--cell-pad': cellPad + 'px', '--cell-line': cellLine + 'px', '--num-font': numFont + 'px', '--num-ls': numFont <= 9 ? '-0.3px' : '0px', '--num-font-footer': footerFont + 'px', '--num-ls-footer': footerFont <= 9 ? '-0.4px' : '0px' }"
         >
-      <el-table
+      <AdaptiveTable
         :data="allRows"
         v-loading="loading"
         border
@@ -70,7 +70,7 @@
         <el-table-column
           prop="category"
           :label="$t('支出类别')"
-          width="80"
+          width="88"
           fixed
           show-overflow-tooltip
           header-align="center"
@@ -88,10 +88,10 @@
               <el-link
                 v-if="row._detailKind && (row._detailKind !== 'depreciation' || projectId)"
                 type="primary"
-                :underline="false"
+                underline="hover"
                 class="detail-link"
                 @click="openDetail(row)"
-              >({{ $t('查看明细') }})</el-link>
+              >{{ $t('查看明细') }}</el-link>
             </div>
           </template>
         </el-table-column>
@@ -100,16 +100,21 @@
           :key="m"
           :prop="`m${m}`"
           :label="`${m}月(Rp)`"
+          :class-name="m % 3 === 0 ? 'quarter-end' : ''"
           :min-width="monthMinWidth"
           align="right"
           header-align="center"
         >
+          <template #header>
+            <span :title="`${m}月(Rp)`">{{ m }}月<span class="month-unit"> (Rp)</span></span>
+          </template>
           <template #default="{ row }">
             <span :class="{ 'zero-text': !(Number(row[`m${m}`]) || 0) }" class="num-cell" :title="formatMoney(row[`m${m}`])">{{ formatCell(row[`m${m}`]) }}</span>
           </template>
         </el-table-column>
         <el-table-column
           prop="total"
+          class-name="col-total"
           :label="`${$t('总支出')}(Rp)`"
           width="100"
           align="right"
@@ -121,7 +126,7 @@
             <span class="total-cell" :title="formatMoney(row.total)">{{ formatTotal(row.total) }}</span>
           </template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
         </el-card>
       </el-tab-pane>
       <el-tab-pane name="charts">
@@ -155,7 +160,7 @@
         <span>{{ $t('共 {n} 条', { n: detailList.length }) }}</span>
         <span>{{ $t('合计') }}(Rp): <b>{{ formatMoney(detailTotal) }}</b></span>
       </div>
-      <el-table stripe v-if="detailKind === 'depreciation'" :data="detailList" v-loading="detailLoading" border size="small" max-height="420">
+      <AdaptiveTable stripe v-if="detailKind === 'depreciation'" :data="detailList" v-loading="detailLoading" border size="small" max-height="420">
         <el-table-column :label="$t('设备编码')" width="110" fixed show-overflow-tooltip>
           <template #default="{ row }">{{ row.equipment_code || $t('未指定设备') }}</template>
         </el-table-column>
@@ -170,8 +175,8 @@
         <el-table-column :label="`${$t('合计')}(Rp)`" width="120" align="right" fixed="right">
           <template #default="{ row }"><span class="total-cell" :title="formatMoney(row.total)">{{ formatTotal(row.total) }}</span></template>
         </el-table-column>
-      </el-table>
-      <el-table stripe v-else :data="detailList" v-loading="detailLoading" border size="small" max-height="420">
+      </AdaptiveTable>
+      <AdaptiveTable stripe v-else :data="detailList" v-loading="detailLoading" border size="small" max-height="420">
         <el-table-column :label="$t('支出日期')" width="110">
           <template #default="{ row }">{{ String(row.cost_date).slice(0, 10) }}</template>
         </el-table-column>
@@ -185,12 +190,13 @@
         <el-table-column :label="`${$t('金额')}(Rp)`" width="140" align="right">
           <template #default="{ row }">{{ formatMoney(row.amount) }}</template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import AdaptiveTable from '../components/AdaptiveTable.vue'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch, h } from 'vue'
@@ -229,7 +235,7 @@ const updateTableHeight = () => {
   // 列宽自适应：卡片内容宽 - 类别/类型/总计固定列 - 边框余量，均分给 12 个月（隐藏态宽度为 0 时跳过）
   const cardW = el ? el.clientWidth - 24 : 0
   if (cardW > 200) {
-    monthMinWidth.value = Math.max(62, Math.floor((cardW - 80 - 136 - 100 - 6) / 12))
+    monthMinWidth.value = Math.max(62, Math.floor((cardW - 88 - 136 - 100 - 6) / 12))
     numFont.value = monthMinWidth.value >= 78 ? 11 : monthMinWidth.value >= 70 ? 10 : 9
   }
   // 表格可用总高：视口 - 卡片顶部 - 内边距/底部留白（全屏弹窗与页面同一公式，尺寸一致）
@@ -243,7 +249,7 @@ const updateTableHeight = () => {
   cellPad.value = Math.max(0, Math.min(12, Math.round(((targetRowH - cellLine.value - 1) / 2) * 10) / 10))
 }
 
-// 类别列填色（参考 Excel 版式）：按原始类别值映射行类名
+// 按原始类别设置合并单元格的标记色，不受翻译影响。
 const CAT_CLASS: Record<string, string> = {
   '材料支出': 'material',
   '人员支出': 'personnel',
@@ -251,13 +257,9 @@ const CAT_CLASS: Record<string, string> = {
   '设备车辆成本': 'equipment',
   '平台分摊': 'platform'
 }
-// 按列索引打类名（合并行不渲染类别单元格，nth-child 会错位，故不能用位置选择器）
-const cellClassName = ({ row, columnIndex }: any) => {
-  if (columnIndex === 0) return `col-cat cat-${CAT_CLASS[row._catKey] || 'extra'}`
-  if (columnIndex === 1) return 'col-type'
-  if (columnIndex === 14) return 'col-total'
-  return `col-m${columnIndex - 1}`
-}
+const cellClassName = ({ row, column }: any) => column.property === 'category'
+  ? `col-cat cat-${CAT_CLASS[row._catKey] || 'extra'}`
+  : ''
 
 // 整数金额不带 .00（卢比无小数场景压缩列宽），有小数时保留两位
 const formatMoney = (v: any) => {
@@ -948,74 +950,89 @@ defineExpose({ refresh: loadData, exportExcel: handleExport, activeView, exporti
   padding: 12px;
 }
 
-/* 表头：青绿底白字（参考图片） */
+/* 月份用细分隔线划分季度，颜色集中在分类和合计。 */
+.table-card :deep(.el-table) {
+  --el-table-border-color: #dfe6ee;
+  --el-table-row-hover-bg-color: #edf4fa;
+  --el-table-header-text-color: #435970;
+  --el-table-text-color: #384b60;
+  border-radius: 7px;
+}
+
 .table-card :deep(th.el-table__cell) {
-  background: #10B5A5 !important;
-  color: #fff !important;
+  background: #eff4f8 !important;
+  color: var(--el-table-header-text-color);
   font-weight: 600;
 }
 
-.table-card :deep(th.el-table__cell .cell) {
-  color: #fff;
+.month-unit {
+  font-size: 10px;
+  font-weight: 400;
+  color: #60758b;
 }
+.table-card :deep([data-dense] .month-unit) { display: none; }
+.table-card :deep(.el-table__cell.quarter-end) { border-right-color: #c4d2e0; }
 
-/* 月份列逐列填色（参考图片：1月青绿 2月草绿 3月黄 4月桃 5月橙 6月粉 7月蓝灰 8月浅绿 9月灰 10月浅黄 11月品红 12月天蓝） */
-.table-card :deep(td.col-m1) { background: #00B0A0; }
-.table-card :deep(td.col-m2) { background: #92D050; }
-.table-card :deep(td.col-m3) { background: #FFFF00; }
-.table-card :deep(td.col-m4) { background: #F8CBAD; }
-.table-card :deep(td.col-m5) { background: #FF6600; }
-.table-card :deep(td.col-m6) { background: #EE82EE; }
-.table-card :deep(td.col-m7) { background: #B4C6E7; }
-.table-card :deep(td.col-m8) { background: #C6E0B4; }
-.table-card :deep(td.col-m9) { background: #A6A6A6; }
-.table-card :deep(td.col-m10) { background: #FFFF99; }
-.table-card :deep(td.col-m11) { background: #FF66FF; }
-.table-card :deep(td.col-m12) { background: #00B0F0; }
+.table-card :deep(.el-table__body tr:nth-child(even)) {
+  --el-table-tr-bg-color: #f8fafc;
+}
+.table-card :deep(.el-table__body td.col-cat) {
+  background: #f1f5f9;
+  color: #3c526b;
+  font-weight: 600;
+  box-shadow: inset 3px 0 var(--category-accent, #98aabb);
+}
+.table-card :deep(td.cat-material) { --category-accent: #789cc3; }
+.table-card :deep(td.cat-personnel) { --category-accent: #72a9a0; }
+.table-card :deep(td.cat-other) { --category-accent: #cca774; }
+.table-card :deep(td.cat-equipment) { --category-accent: #9493bf; }
+.table-card :deep(td.cat-platform) { --category-accent: #b78b92; }
 
-/* 固定列（消费类型/年度总计）白底不透明，避免横向滚动时彩色透出 */
-.table-card :deep(td.col-type),
-.table-card :deep(td.col-total) { background: #ffffff; }
-
-/* 类别合并单元格填色（参考图片：材料灰 人员黄 其他橙 设备蓝） */
-.table-card :deep(td.col-cat.cat-material) { background: #D9D9D9; font-weight: 600; }
-.table-card :deep(td.col-cat.cat-personnel) { background: #FFFF00; font-weight: 600; }
-.table-card :deep(td.col-cat.cat-other) { background: #FFC000; font-weight: 600; }
-.table-card :deep(td.col-cat.cat-equipment) { background: #9DC3E6; font-weight: 600; }
-.table-card :deep(td.col-cat.cat-platform) { background: #E4DFEC; font-weight: 600; }
-.table-card :deep(td.col-cat.cat-extra) { background: #F2F2F2; font-weight: 600; }
-
-/* 表格底部总计行：主题浅蓝填充 + 主题蓝加粗，与数据行区分 */
+.table-card :deep(th.col-total) {
+  background: #e3f0ee !important;
+  color: #25655f;
+}
+.table-card :deep(.el-table__body td.col-total) {
+  background: #f1f8f7;
+}
 .table-card :deep(.el-table__footer td.el-table__cell) {
-  background: #E6F4FF !important;
-  border-top: 2px solid #1677FF;
+  background: #eaf1f7;
+  border-top: 1px solid #b3c6d8;
+}
+.table-card :deep(.el-table__footer td:last-child .cell) {
+  color: #205d57;
 }
 
 .table-card :deep(.el-table__footer .cell) {
-  color: #0958D9;
+  color: #304e6b;
   font-weight: 700;
   font-size: var(--num-font-footer, 10px);
   letter-spacing: var(--num-ls-footer, 0px);
   font-family: 'HE Num Condensed', Arial, 'Liberation Sans', 'Helvetica Neue', sans-serif;
 }
 
-/* 消费类型单元格：名称 + 同行括号明细超链接 */
+/* 消费类型单元格：名称与明细入口 */
 .type-cell {
   display: flex;
   justify-content: center;
   flex-direction: row;
   align-items: center;
-  gap: 2px;
+  gap: 5px;
 }
 
 .type-cell .num-cell {
   flex: 0 1 auto;
   min-width: 0;
+  font-size: 12px;
+  font-family: inherit;
+  font-weight: 500;
 }
 
-.detail-link {
+.type-cell .detail-link {
+  --el-link-text-color: #356898;
+  --el-link-hover-text-color: #1c5386;
   flex: none;
-  font-size: 10px;
+  font-size: 11px;
   height: auto;
   line-height: var(--cell-line, 23px);
 }
@@ -1028,38 +1045,24 @@ defineExpose({ refresh: loadData, exportExcel: handleExport, activeView, exporti
   font-size: 13px;
 }
 
-.zero-text {
-  color: rgba(0, 0, 0, 0.65);
-}
-
-/* 数值单元格：单行不折行；纯黑加粗保证彩色底上清晰；字号随列宽降档保证完整千分位数字不截断 */
-.num-cell {
+/* 保留千分位与原有精度，弱化无支出月份。 */
+.num-cell,
+.total-cell {
   display: block;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: #000000;
+  color: #405269;
   font-weight: 600;
   font-size: var(--num-font, 11px);
   letter-spacing: var(--num-ls, 0px);
   font-family: 'HE Num Condensed', Arial, 'Liberation Sans', 'Helvetica Neue', sans-serif;
 }
 
+.num-cell.zero-text { color: #93a3b6; }
 .total-cell {
+  color: #24635e;
   font-weight: 700;
-  font-size: var(--num-font, 11px);
-  letter-spacing: var(--num-ls, 0px);
-  font-family: 'HE Num Condensed', Arial, 'Liberation Sans', 'Helvetica Neue', sans-serif;
-  color: #000000;
-  display: block;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* 数据区文字统一纯黑（消费类型列等），避免默认灰字发浅 */
-.table-card :deep(.el-table__body .cell) {
-  color: #000000;
 }
 
 /* 表头/总计行单行不折行 */

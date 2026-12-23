@@ -155,7 +155,7 @@
           <div class="tf-card-top">
             <span class="tf-no">{{ row.task_no }}</span>
             <span class="tf-status" :class="row.status === 'finished' ? 'ok' : 'live'">
-              <i class="tf-dot"></i>{{ statusLabel(row.status) }}
+              <i class="tf-dot"></i>{{ statusLabel(row) }}
             </span>
           </div>
 
@@ -188,7 +188,7 @@
           <div class="tf-meta">
             <span class="tf-due" :class="{ overdue: isOverdue(row) }">
               <el-icon><Calendar /></el-icon>
-              {{ row.due_date || '—' }}
+              {{ row.review_due_at ? formatTime(row.review_due_at) : row.due_date || '—' }}
               <em v-if="isOverdue(row)">{{ $t('逾期') }}</em>
             </span>
             <span class="tf-steps">
@@ -201,10 +201,13 @@
           </div>
 
           <div class="tf-actions" @click.stop>
-            <button class="tf-btn ghost" @click="openDetail(row)">
+            <button v-if="row.can_act && row.review_due_at" class="tf-btn green" @click="openDetail(row)">
+              <el-icon><CircleCheck /></el-icon>{{ $t('核对并确认') }}
+            </button>
+            <button v-else class="tf-btn ghost" @click="openDetail(row)">
               <el-icon><View /></el-icon>{{ $t('详情') }}
             </button>
-            <template v-if="row.can_act">
+            <template v-if="row.can_act && !row.review_due_at">
               <button class="tf-btn amber" @click="openTransfer(row)">
                 <el-icon><Switch /></el-icon>{{ $t('转派') }}
               </button>
@@ -312,23 +315,32 @@
         <div class="tf-detail-hero" :class="`prio-${detail.priority}`">
           <div class="tf-detail-tags">
             <span class="tf-status" :class="detail.status === 'finished' ? 'ok' : 'live'">
-              <i class="tf-dot"></i>{{ statusLabel(detail.status) }}
+              <i class="tf-dot"></i>{{ statusLabel(detail) }}
             </span>
             <span class="tf-prio" :class="`p${detail.priority}`">{{ priorityLabel(detail.priority) }}</span>
             <span class="tf-no">{{ detail.task_no }}</span>
           </div>
           <h2>{{ detail.title }}</h2>
-          <p v-if="detail.description" class="tf-detail-desc">{{ detail.description }}</p>
+          <p v-if="detail.review" class="tf-detail-desc">
+            {{ detail.status === 'finished' ? $t('已写入支出明细') : $t('提交 admin 确认，满 72 小时未确认将自动入账。') }}
+          </p>
+          <p v-else-if="detail.description" class="tf-detail-desc">{{ detail.description }}</p>
         </div>
 
         <div class="tf-detail-grid">
           <div class="tf-field"><label>{{ $t('发起人') }}</label><span>{{ detail.creator_name }}</span></div>
           <div class="tf-field"><label>{{ $t('当前处理人') }}</label><span class="hl">{{ detail.current_personnel_name || '—' }}</span></div>
           <div class="tf-field"><label>{{ $t('创建时间') }}</label><span>{{ formatTime(detail.created_at) }}</span></div>
-          <div class="tf-field"><label>{{ $t('截止日期') }}</label><span :class="{ overdue: isOverdue(detail) }">{{ detail.due_date || '—' }}</span></div>
+          <div v-if="detail.review" class="tf-field"><label>{{ $t('自动确认时间') }}</label><span>{{ formatTime(detail.review_due_at) }}</span></div>
+          <div v-else class="tf-field"><label>{{ $t('截止日期') }}</label><span :class="{ overdue: isOverdue(detail) }">{{ detail.due_date || '—' }}</span></div>
           <div class="tf-field"><label>{{ $t('流转次数') }}</label><span>{{ detail.step_count }}</span></div>
           <div class="tf-field"><label>{{ $t('结束时间') }}</label><span>{{ detail.status === 'finished' ? formatTime(detail.finished_at) : '—' }}</span></div>
         </div>
+
+        <section v-if="detail.review" class="tf-section cost-review">
+          <MonthlyCostReview :key="detail.id" :review="detail.review"
+            :editable="detail.permissions.can_confirm_cost" :busy="confirming" @confirm="confirmCost(detail, $event)" />
+        </section>
 
         <div class="tf-section">
           <h4>{{ $t('流程人员') }}</h4>
@@ -356,11 +368,11 @@
               </span>
               <div class="tf-step-body">
                 <div class="tf-step-head">
-                  <span class="tf-step-action">{{ actionLabel(s.action) }}</span>
+                  <span class="tf-step-action">{{ detail.review && s.action === 'finish' ? $t('已入账') : actionLabel(s.action) }}</span>
                   <span class="tf-step-time">{{ formatTime(s.created_at) }}</span>
                 </div>
                 <p class="tf-step-actor">
-                  <template v-if="s.action === 'finish'">{{ s.from_name }} {{ $t('结束任务') }}</template>
+                  <template v-if="s.action === 'finish'">{{ s.from_name }} {{ detail.review ? '' : $t('结束任务') }}</template>
                   <template v-else>{{ s.from_name }} <i>→</i> {{ s.to_name }}</template>
                 </p>
                 <p v-if="s.remark" class="tf-step-remark">{{ s.remark }}</p>
@@ -370,7 +382,7 @@
           <p v-else class="tf-muted">{{ $t('暂无流转记录') }}</p>
         </div>
 
-        <div class="tf-section">
+        <div v-if="!detail.review" class="tf-section">
           <h4>{{ $t('附件') }}</h4>
           <AttachmentManager readonly :model-value="parseAttachments(detail.attachments)" />
         </div>
@@ -401,6 +413,7 @@ import { taskFlowApi, personnelApi } from '../api'
 import { setLocale, LOCALES } from '../i18n'
 import { useUserStore } from '../stores/user'
 import AttachmentManager from '../components/AttachmentManager.vue'
+import MonthlyCostReview from '../components/MonthlyCostReview.vue'
 
 const { t, locale } = useI18n()
 const userStore = useUserStore()
@@ -506,7 +519,9 @@ const today = () => {
 }
 const isOverdue = (row: any) => !!row.due_date && row.status !== 'finished' && String(row.due_date).slice(0, 10) < today()
 const priorityLabel = (p: number) => (p === 1 ? t('低') : p === 3 ? t('高') : t('中'))
-const statusLabel = (s: string) => (s === 'finished' ? t('已完成') : t('进行中'))
+const statusLabel = (row: any) => row.review_due_at
+  ? t(row.status === 'finished' ? '已入账' : '待确认')
+  : t(row.status === 'finished' ? '已完成' : '进行中')
 const actionLabel = (a: string) => (a === 'finish' ? t('结束任务') : a === 'transfer' ? t('转派') : t('发起指派'))
 const personnelLabel = (p: any) => {
   const extra = p.department || p.employee_id
@@ -663,6 +678,30 @@ const submitTransfer = async () => {
   } finally {
     submitting.value = false
   }
+}
+
+const money = (amount: number) => Number(amount).toLocaleString('zh-CN', { maximumFractionDigits: 2 })
+const confirming = ref(false)
+const confirmCost = async (row: any, draft: { total: number; edits: object[] }) => {
+  if (confirming.value) return
+  confirming.value = true
+  try {
+    await ElMessageBox.confirm(
+      row.title + ' · Rp ' + money(draft.total) + '。' + t('确认后将替换本月同类系统支出，是否继续？'),
+      t('确认入账'),
+      { confirmButtonText: t('确认入账'), cancelButtonText: t('取消'), type: 'warning', customClass: 'tf-msgbox' }
+    )
+    await taskFlowApi.confirmCost(row.id, draft.edits)
+    ElMessage.success(t('已写入支出明细'))
+  } catch (e: any) {
+    if (e === 'cancel' || e === 'close') return
+    ElMessage.error(e?.response?.data?.error || t('确认失败，请刷新后重试'))
+    if (e?.response?.status !== 409) return
+  } finally {
+    confirming.value = false
+  }
+  await loadList()
+  if (detailVisible.value && detail.value?.id === row.id) await loadDetail(row.id)
 }
 
 const finishTask = async (row: any) => {

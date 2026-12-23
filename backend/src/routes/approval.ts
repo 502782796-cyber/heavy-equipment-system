@@ -3,6 +3,7 @@ import { query } from '../config/database';
 import { authenticate, authorize } from '../middleware/auth';
 import { logOperation } from '../middleware/operationLogger';
 import { v4 as uuidv4 } from 'uuid';
+import { ExpenseError, prepareExpenseForm, expenseCosts, processExpenseApproval } from '../services/expenseReimbursements';
 import { resolvePersonnelId, validateLeaveBalance, getLeaveBalance, LEAVE_TYPES } from './leave';
 
 const router = Router();
@@ -850,50 +851,6 @@ router.post('/requests', authenticate, async (req, res) => {
       }
     }
 
-    // 批量报销：逐行校验（日期/类别/类型/金额/项目必填，人员可选但须存在）
-    let batchExpenseItems: any[] | null = null;
-    if (flow_type === 'batch_expense') {
-      const fd = parseFormData(form_data);
-      let items = fd.batch_items;
-      if (typeof items === 'string') { try { items = JSON.parse(items); } catch { items = null; } }
-      if (!Array.isArray(items) || items.length === 0) {
-        return res.status(400).json({ error: '报销明细不能为空' });
-      }
-      if (items.length > 500) {
-        return res.status(400).json({ error: '单次批量报销不能超过500条' });
-      }
-      const cleaned: any[] = [];
-      for (let i = 0; i < items.length; i++) {
-        const it = items[i];
-        const date = String(it.expense_date || '').slice(0, 10);
-        const category = String(it.expense_category || '').trim();
-        const type = String(it.expense_type || '').trim();
-        const amount = Number(it.amount);
-        const projectId = it.project_id ? Number(it.project_id) : null;
-        const personnelId = it.personnel_id ? Number(it.personnel_id) : null;
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: `第${i + 1}行：请填写费用日期` });
-        if (!category) return res.status(400).json({ error: `第${i + 1}行：请选择支出类别` });
-        if (!type) return res.status(400).json({ error: `第${i + 1}行：请选择费用类型` });
-        if (!isFinite(amount) || amount <= 0) return res.status(400).json({ error: `第${i + 1}行：报销金额必须大于0` });
-        if (!projectId) return res.status(400).json({ error: `第${i + 1}行：请选择所属项目` });
-        if (projectId) {
-          const pr: any = await query('SELECT id FROM projects WHERE id = ?', [projectId]);
-          if (!pr.length) return res.status(400).json({ error: `第${i + 1}行：所属项目不存在` });
-        }
-        if (personnelId) {
-          const pr: any = await query('SELECT id FROM personnel WHERE id = ?', [personnelId]);
-          if (!pr.length) return res.status(400).json({ error: `第${i + 1}行：报销人员不存在` });
-        }
-        cleaned.push({
-          expense_date: date, expense_category: category, expense_type: type,
-          amount: Math.round(amount * 100) / 100, project_id: projectId, personnel_id: personnelId,
-          personnel_name: String(it.personnel_name || '').trim() || null,
-          description: String(it.description || '').trim() || null
-        });
-      }
-      batchExpenseItems = cleaned;
-    }
-
     // 批量请假（仅管理员）：校验并解析明细
     let batchLeaveItems: any[] | null = null;
     if (flow_type === 'batch_leave') {
@@ -1043,11 +1000,8 @@ router.post('/requests', authenticate, async (req, res) => {
       }
     } catch (e) { /* 解析失败时保留原始数据 */ }
 
-    // 批量报销：校验后的明细回写 form_data，保证落账与校验同口径
-    if (flow_type === 'batch_expense' && batchExpenseItems && Array.isArray(cleanedFormData)) {
-      cleanedFormData = cleanedFormData.map((item: any) =>
-        item.field === 'batch_items' ? { ...item, value: JSON.stringify(batchExpenseItems) } : item
-      );
+    if (flow_type === 'batch_expense' || flow_type === 'expense_reimburse') {
+      cleanedFormData = await prepareExpenseForm(cleanedFormData, flow_type === 'batch_expense', resolvedApplicant.personnelId);
     }
 
     const result: any = await query(`
@@ -1108,6 +1062,7 @@ router.post('/requests', authenticate, async (req, res) => {
 
     res.json({ message: '申请已提交', id: result.insertId, request_no: requestNo });
   } catch (error: any) {
+    if (error instanceof ExpenseError) return res.status(400).json({ error: error.message });
     console.error('创建申请错误:', error);
     res.status(500).json({ error: '创建申请失败' });
   }
@@ -1215,15 +1170,31 @@ router.post('/requests/:id/approve', authenticate, async (req, res) => {
         approvalRole = '管理员强制审批';
       }
     }
-    await query(`
+    const recordSql = `
       INSERT INTO approval_records (request_id, request_no, approver_id, approver_type, approver_name, approval_level, approval_role, action, comment)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `, [
+    `;
+    const recordParams = [
       id, request.request_no, userId,
       currentUser.type === 'admin' ? 'admin' : 'personnel',
       approverName,
       request.current_level, approvalRole, action, comment || ''
-    ]);
+    ];
+
+    if (request.flow_type === 'expense_reimburse' || request.flow_type === 'batch_expense') {
+      if (action !== 'approve' && action !== 'reject') return res.status(400).json({ error: '无效的操作类型' });
+      const final = action === 'approve' && request.current_level >= request.total_levels;
+      const costs = final ? expenseCosts(request, parseFormData(request.form_data), await resolveApplicantPersonnelId(request)) : [];
+      await processExpenseApproval(request, action, recordSql, recordParams, costs);
+      if (final || action === 'reject') {
+        await logOperation(req as Request, {
+          operation_type: 'update', table_name: 'approval_requests', record_id: Number(id),
+          new_data: { status: final ? 'approved' : 'rejected', action: final ? '通过' : '驳回' }
+        });
+      }
+      return res.json({ message: action === 'reject' ? '已驳回' : final ? '审批通过' : '已同意，进入下一级审批' });
+    }
+    await query(recordSql, recordParams);
 
     if (action === 'reject') {
       // 驳回
@@ -1447,147 +1418,6 @@ router.post('/requests/:id/approve', authenticate, async (req, res) => {
           }
         }
 
-        // 如果是费用报销申请，审批完成后自动归档到支出明细（cost_records）
-        if (request.flow_type === 'expense_reimburse') {
-          try {
-            // 防重复：同一单据只归档一次（created_by 记录来源单号）
-            const syncMark = `审批同步:${request.request_no}`;
-            const dup: any = await query('SELECT id FROM cost_records WHERE created_by = ?', [syncMark]);
-            if (dup.length === 0) {
-              let rawFormData = typeof request.form_data === 'string'
-                ? JSON.parse(request.form_data)
-                : request.form_data;
-
-              const formData: any = {};
-              if (Array.isArray(rawFormData)) {
-                for (const item of rawFormData) {
-                  formData[item.field] = item.value;
-                }
-              } else {
-                Object.assign(formData, rawFormData);
-              }
-
-              const expenseCategory = formData.expense_category || '其他支出';
-              const baseType = formData.expense_type || formData.expense_category || '其他费用';
-              const amount = Number(formData.amount) || 0;
-              const costDate = /^\d{4}-\d{2}-\d{2}/.test(String(formData.expense_date || ''))
-                ? String(formData.expense_date).slice(0, 10)
-                : new Date().toISOString().split('T')[0];
-              // 人员关联：优先表单选择的报销人员，回退申请人本人的人员档案（年度费用汇总依赖此关联）
-              const linkedPersonnelId = Number(formData.personnel_id) || await resolveApplicantPersonnelId(request);
-
-              // 差旅事由多行：逐行归档为差旅交通费（字典已撤销机票/酒店住宿），住宿起止/行程写入 description 供人员年度费用口径识别；兼容历史单选 travel_kind 单据
-              let travelItems: any[] = [];
-              if (formData.travel_items) {
-                try {
-                  const arr = typeof formData.travel_items === 'string' ? JSON.parse(formData.travel_items) : formData.travel_items;
-                  travelItems = Array.isArray(arr) ? arr : [];
-                } catch { travelItems = []; }
-              }
-              const entries: Array<{ type: string; amount: number; note: string }> = [];
-              if (baseType === '差旅交通费' && travelItems.length > 0) {
-                for (const it of travelItems) {
-                  if (it.kind === '住宿') {
-                    entries.push({ type: baseType, amount: Number(it.amount) || 0, note: `住宿起止：${it.start_date || '-'} 至 ${it.end_date || '-'}` });
-                  } else if (it.kind === '机票') {
-                    entries.push({ type: baseType, amount: Number(it.amount) || 0, note: `行程：${it.departure || '-'} → ${it.arrival || '-'}` });
-                  }
-                }
-              } else {
-                const expenseType = baseType;
-                let travelNote = '';
-                if (baseType === '差旅交通费' && formData.travel_kind) {
-                  if (formData.travel_kind === '住宿') {
-                    travelNote = `住宿起止：${formData.hotel_start_date || '-'} 至 ${formData.hotel_end_date || '-'}`;
-                  } else if (formData.travel_kind === '机票') {
-                    travelNote = `行程：${formData.departure_place || '-'} → ${formData.arrival_place || '-'}`;
-                  }
-                }
-                entries.push({ type: expenseType, amount, note: travelNote });
-              }
-              // 防重复同步已在上方按 syncMark 检查，整单只归档一次，多行共用同一来源标记
-              for (const e of entries) {
-                const costDescription = [formData.description, e.note].filter(Boolean).join(' | ') || null;
-                const costId = `COST-${uuidv4().slice(0, 8).toUpperCase()}`;
-                await query(`
-                  INSERT INTO cost_records (
-                    cost_id, project_id, personnel_id, expense_category, expense_type, cost_type,
-                    amount, payment_description, payment_date, cost_date,
-                    payment_status, status, notes, description, created_by
-                  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'paid', 'active', ?, ?, ?)
-                `, [
-                  costId,
-                  formData.project_id || null,
-                  linkedPersonnelId || null,
-                  expenseCategory,
-                  e.type,
-                  e.type,
-                  e.amount,
-                  costDescription,
-                  costDate,
-                  costDate,
-                  `审批单号 ${request.request_no}${formData.currency ? ` | 币种：${formData.currency}` : ''}`,
-                  costDescription,
-                  syncMark
-                ]);
-                console.log(`费用报销审批通过，已自动归档到支出明细 ${costId}（${request.request_no}，${e.type} Rp ${e.amount}）`);
-              }
-            }
-          } catch (costError: any) {
-            console.error('归档支出明细失败:', costError.message);
-          }
-        }
-
-        // 批量报销：终审通过逐行归档支出明细（一行一条，created_by 带 #行号 防重）
-        if (request.flow_type === 'batch_expense') {
-          try {
-            const syncMark = `审批同步:${request.request_no}`;
-            const dup: any = await query('SELECT id FROM cost_records WHERE created_by LIKE ?', [`${syncMark}%`]);
-            if (dup.length === 0) {
-              const formData = parseFormData(request.form_data);
-              let items = formData.batch_items;
-              if (typeof items === 'string') { try { items = JSON.parse(items); } catch { items = []; } }
-              const rows = Array.isArray(items) ? items : [];
-              const fallbackPersonnelId = await resolveApplicantPersonnelId(request);
-              for (let i = 0; i < rows.length; i++) {
-                const it = rows[i];
-                const amount = Number(it.amount) || 0;
-                if (amount <= 0) continue;
-                const costDate = /^\d{4}-\d{2}-\d{2}/.test(String(it.expense_date || ''))
-                  ? String(it.expense_date).slice(0, 10)
-                  : new Date().toISOString().split('T')[0];
-                const expenseType = String(it.expense_type || it.expense_category || '其他费用');
-                const desc = String(it.description || '').trim() || null;
-                const costId = `COST-${uuidv4().slice(0, 8).toUpperCase()}`;
-                await query(`
-                  INSERT INTO cost_records (
-                    cost_id, project_id, personnel_id, expense_category, expense_type, cost_type,
-                    amount, payment_description, payment_date, cost_date,
-                    payment_status, status, notes, description, created_by
-                  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'paid', 'active', ?, ?, ?)
-                `, [
-                  costId,
-                  it.project_id || null,
-                  Number(it.personnel_id) || fallbackPersonnelId || null,
-                  it.expense_category || '其他支出',
-                  expenseType,
-                  expenseType,
-                  amount,
-                  desc,
-                  costDate,
-                  costDate,
-                  `审批单号 ${request.request_no} | 批量第${i + 1}行`,
-                  desc,
-                  `${syncMark}#${i + 1}`
-                ]);
-              }
-              console.log(`批量报销审批通过，已逐行归档到支出明细 ${rows.length} 条（${request.request_no}）`);
-            }
-          } catch (costError: any) {
-            console.error('批量报销归档支出明细失败:', costError.message);
-          }
-        }
-
         await logOperation(req as Request, {
           operation_type: 'update',
           table_name: 'approval_requests',
@@ -1607,6 +1437,7 @@ router.post('/requests/:id/approve', authenticate, async (req, res) => {
       res.status(400).json({ error: '无效的操作类型' });
     }
   } catch (error: any) {
+    if (error instanceof ExpenseError) return res.status(400).json({ error: error.message });
     console.error('审批操作错误:', error);
     res.status(500).json({ error: '审批操作失败' });
   }
@@ -1735,7 +1566,8 @@ router.post('/requests/:id/withdraw', authenticate, async (req, res) => {
       return res.status(400).json({ error: `申请单状态为${request.status}，无法撤回` });
     }
 
-    await query('UPDATE approval_requests SET status = ? WHERE id = ?', ['withdrawn', id]);
+    const withdrawn: any = await query("UPDATE approval_requests SET status = 'withdrawn' WHERE id = ? AND status = 'pending'", [id]);
+    if (!withdrawn.affectedRows) return res.status(409).json({ error: '申请状态已变化，请刷新后重试' });
 
     // 请假申请（含批量）：撤回后恢复已占用的假期额度
     if (request.flow_type === 'leave' || request.flow_type === 'batch_leave') {

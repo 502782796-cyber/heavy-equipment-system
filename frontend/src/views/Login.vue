@@ -1,11 +1,6 @@
 <template>
   <div class="login-container">
-    <div class="brand">
-      <svg width="46" height="36" viewBox="0 0 46 36" fill="#ffb32a" aria-hidden="true">
-        <path d="M0 32 17 3h10L10 32Zm15 0L30 6l16 26H34l-4-8-5 8Z" />
-      </svg>
-      DONGSHENG
-    </div>
+    <GroupLogo class="brand" />
 
     <!-- 语言切换 -->
     <div class="locale-switch">
@@ -90,6 +85,7 @@
 </template>
 
 <script setup lang="ts">
+import GroupLogo from '../components/GroupLogo.vue'
 import { useI18n } from 'vue-i18n'
 import { ref, reactive, computed } from 'vue'
 import { useRouter } from 'vue-router'
@@ -220,15 +216,13 @@ const handleLogout = () => {
     linear-gradient(90deg, transparent 32%, #06112038 54%, #061120e8),
     url('../assets/mine.jpg') 30% center / cover no-repeat #091422;
 }
-.brand, .locale-trigger, .eyebrow {
+.locale-trigger, .eyebrow {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 .brand {
-  font: italic 900 21px Arial, sans-serif;
-  letter-spacing: 1.5px;
-  text-shadow: 0 2px 8px #061120;
+  width: clamp(204px, 16vw, 266px);
 }
 .locale-switch { justify-self: end; }
 .locale-trigger {
@@ -306,8 +300,7 @@ p { margin: 0 0 34px; color: #b2c2d5; font-size: 14px; }
     background-size: cover, auto 76%;
   }
   .login-card { grid-column: 1 / -1; width: min(430px, 90vw); box-sizing: border-box; justify-self: center; }
-  .brand { font-size: 15px; gap: 5px; letter-spacing: .5px; }
-  .brand svg { width: 32px; }
+  .brand { width: min(188px, 100% - 10px); }
   .locale-trigger { white-space: nowrap; padding: 8px; gap: 4px; }
 }
 </style>

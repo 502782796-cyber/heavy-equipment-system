@@ -1,3 +1,4 @@
+import { confirmMonthlyCosts, depreciationDetail, CostLine, ReviewInputError } from '../services/monthlyCostReviews';
 import { Router } from 'express';
 import { query } from '../config/database';
 import { authenticate, AuthRequest } from '../middleware/auth';
@@ -6,7 +7,7 @@ import { logOperation } from '../middleware/operationLogger';
 const router = Router();
 
 // 当前操作人：管理账号按 users 表解析，人员账号按 personnel 表解析
-// personnelId 是「流程上的人」的唯一标识：指派对象、当前处理人、流转节点都基于它
+// 普通指派使用 personnelId，月度支出确认使用 userId。
 type Actor = {
   type: 'admin' | 'personnel';
   userId: number | null;
@@ -22,7 +23,7 @@ async function resolveActor(req: AuthRequest): Promise<Actor | null> {
     if (!rows.length) return null;
     return { type: 'personnel', userId: null, personnelId: Number(rows[0].id), name: rows[0].name };
   }
-  const rows: any = await query('SELECT id, username, personnel_id FROM users WHERE id = ?', [user.id]);
+  const rows: any = await query('SELECT id, username, personnel_id FROM users WHERE id = ? AND status = 1', [user.id]);
   if (!rows.length) return null;
   return {
     type: 'admin',
@@ -32,14 +33,19 @@ async function resolveActor(req: AuthRequest): Promise<Actor | null> {
   };
 }
 
+// 月结按 users.id 指派，普通任务仍按 personnel.id 流转，两者的 ID 不混用。
+const reviewJoin = 'LEFT JOIN monthly_cost_reviews r ON r.task_id = t.id';
+const reviewerId = (actor: Actor) => actor.type === 'admin' && actor.name === 'admin' ? actor.userId : null;
+const pendingCondition = "t.status = 'in_progress' AND (t.current_personnel_id = ? OR r.admin_user_id = ?)";
+
 // 可见范围：所有账号（含管理账号）仅看与自己关联的任务——
 // 自己发起、自己当前处理、或流转轨迹里出现过自己；其他人的任务互相不可见
 function visibilityClause(actor: Actor): { sql: string; params: any[] } {
   const conds: string[] = [];
   const params: any[] = [];
   if (actor.userId != null) {
-    conds.push('t.creator_user_id = ?');
-    params.push(actor.userId);
+    conds.push('t.creator_user_id = ?', 'r.admin_user_id = ?');
+    params.push(actor.userId, reviewerId(actor));
   }
   if (actor.personnelId != null) {
     conds.push('t.creator_personnel_id = ?', 't.current_personnel_id = ?');
@@ -55,6 +61,7 @@ function visibilityClause(actor: Actor): { sql: string; params: any[] } {
 }
 
 async function hasAccess(task: any, actor: Actor): Promise<boolean> {
+  if (task.review_due_at) return task.admin_user_id === reviewerId(actor);
   if (actor.userId != null && Number(task.creator_user_id) === actor.userId) return true;
   const me = actor.personnelId;
   if (me == null) return false;
@@ -66,7 +73,12 @@ async function hasAccess(task: any, actor: Actor): Promise<boolean> {
   return rows.length > 0;
 }
 
-const fmtDate = (v: any) => (v ? new Date(v).toISOString().slice(0, 10) : null);
+// MySQL DATE 按本地日期显示，避免转 UTC 后将截止日提前一天。
+const fmtDate = (v: any) => {
+  if (!v) return null;
+  if (typeof v === 'string') return v.slice(0, 10);
+  return [v.getFullYear(), String(v.getMonth() + 1).padStart(2, '0'), String(v.getDate()).padStart(2, '0')].join('-');
+};
 
 // 任务列表（支持关键字/状态/范围筛选 + 分页）
 router.get('/', authenticate, async (req: AuthRequest, res) => {
@@ -96,8 +108,8 @@ router.get('/', authenticate, async (req: AuthRequest, res) => {
       params.push(status);
     }
     if (scope === 'pending') {
-      where.push("t.status = 'in_progress' AND t.current_personnel_id = ?");
-      params.push(me);
+      where.push(pendingCondition);
+      params.push(me, reviewerId(actor));
     } else if (scope === 'created') {
       if (actor.type === 'personnel') {
         where.push('t.creator_personnel_id = ?');
@@ -109,7 +121,7 @@ router.get('/', authenticate, async (req: AuthRequest, res) => {
     }
     const whereSql = where.join(' AND ');
 
-    const totalRow: any = await query(`SELECT COUNT(*) AS n FROM task_flows t WHERE ${whereSql}`, params);
+    const totalRow: any = await query(`SELECT COUNT(*) AS n FROM task_flows t ${reviewJoin} WHERE ${whereSql}`, params);
     const orderBy = sort === 'priority'
       ? "(t.status = 'in_progress') DESC, t.priority DESC, t.updated_at DESC"
       : sort === 'due'
@@ -119,8 +131,8 @@ router.get('/', authenticate, async (req: AuthRequest, res) => {
       `SELECT t.id, t.task_no, t.title, t.description, t.attachments, t.priority, t.due_date, t.status,
               t.creator_name, t.creator_type, t.creator_personnel_id, t.creator_user_id,
               t.current_personnel_id, t.current_personnel_name, t.step_count,
-              t.finished_at, t.finished_by, t.created_at, t.updated_at
-       FROM task_flows t
+              t.finished_at, t.finished_by, t.created_at, t.updated_at, r.due_at AS review_due_at
+       FROM task_flows t ${reviewJoin}
        WHERE ${whereSql}
        ORDER BY ${orderBy}
        LIMIT ? OFFSET ?`,
@@ -148,9 +160,7 @@ router.get('/', authenticate, async (req: AuthRequest, res) => {
     }
 
     // 待我处理 / 我发起 数量（用于页签角标）
-    const pendingParams: any[] = [];
-    let pendingSql = "SELECT COUNT(*) AS n FROM task_flows t WHERE t.status = 'in_progress' AND t.current_personnel_id = ?";
-    pendingParams.push(me);
+    const pendingSql = `SELECT COUNT(*) AS n FROM task_flows t ${reviewJoin} WHERE ${pendingCondition}`;
     const createdParams: any[] = [];
     let createdSql = '';
     if (actor.type === 'personnel') {
@@ -161,9 +171,9 @@ router.get('/', authenticate, async (req: AuthRequest, res) => {
       createdParams.push(actor.userId);
     }
     const [pendingRow, createdRow, statusRows] = await Promise.all([
-      me != null ? query(pendingSql, pendingParams) : Promise.resolve([{ n: 0 }]),
+      query(pendingSql, [me, reviewerId(actor)]),
       query(createdSql, createdParams),
-      query(`SELECT t.status, COUNT(*) AS n FROM task_flows t WHERE ${vis.sql} GROUP BY t.status`, vis.params)
+      query(`SELECT t.status, COUNT(*) AS n FROM task_flows t ${reviewJoin} WHERE ${vis.sql} GROUP BY t.status`, vis.params)
     ]);
     const statusCount: Record<string, number> = { in_progress: 0, finished: 0 };
     for (const s of statusRows as any[]) statusCount[s.status] = Number(s.n) || 0;
@@ -173,7 +183,7 @@ router.get('/', authenticate, async (req: AuthRequest, res) => {
         ...r,
         due_date: fmtDate(r.due_date),
         chain: chainMap.get(r.id) || [],
-        can_act: me != null && Number(r.current_personnel_id) === me && r.status === 'in_progress'
+        can_act: r.status === 'in_progress' && (r.review_due_at ? reviewerId(actor) != null : me != null && Number(r.current_personnel_id) === me)
       })),
       total: Number(totalRow[0]?.n) || 0,
       page,
@@ -197,11 +207,14 @@ router.get('/inbox', authenticate, async (req: AuthRequest, res) => {
     const actor = await resolveActor(req);
     if (!actor) return res.status(401).json({ error: '当前账号不可用' });
     const me = actor.personnelId;
-    if (me == null) return res.json({ data: [], max_step: 0 });
+    const admin = reviewerId(actor);
+    if (me == null && admin == null) return res.json({ data: [], max_step: 0 });
 
     const maxRow: any = await query(
-      'SELECT COALESCE(MAX(id), 0) AS m FROM task_flow_steps WHERE to_personnel_id = ?',
-      [me]
+      `SELECT COALESCE(MAX(s.id), 0) AS m FROM task_flow_steps s
+       LEFT JOIN monthly_cost_reviews r ON r.task_id = s.task_id
+       WHERE s.to_personnel_id = ? OR (r.admin_user_id = ? AND s.action = 'assign')`,
+      [me, admin]
     );
     const maxStep = Number(maxRow[0]?.m) || 0;
     // since=0 是合法水位（从未收过任务的新账号），只有「未传 since」才视为首次初始化
@@ -216,14 +229,14 @@ router.get('/inbox', authenticate, async (req: AuthRequest, res) => {
       `SELECT s.id AS step_id, s.action, s.from_name, s.remark, s.created_at,
               t.id AS task_id, t.task_no, t.title, t.priority, t.due_date
        FROM task_flow_steps s
-       JOIN task_flows t ON t.id = s.task_id
-       WHERE s.to_personnel_id = ? AND s.id > ?
+       JOIN task_flows t ON t.id = s.task_id ${reviewJoin}
+       WHERE (s.to_personnel_id = ? OR r.admin_user_id = ?) AND s.id > ?
          AND s.action IN ('assign', 'transfer')
-         AND t.status = 'in_progress' AND t.current_personnel_id = ?
+         AND ${pendingCondition}
          AND s.id = (SELECT MAX(s2.id) FROM task_flow_steps s2 WHERE s2.task_id = t.id)
          AND (s.from_personnel_id IS NULL OR s.from_personnel_id <> ?)
        ORDER BY s.id ASC LIMIT 20`,
-      [me, since, me, me]
+      [me, admin, since, me, admin, me]
     );
     res.json({
       data: rows.map((r: any) => ({ ...r, due_date: fmtDate(r.due_date) })),
@@ -241,7 +254,9 @@ router.get('/:id', authenticate, async (req: AuthRequest, res) => {
     const actor = await resolveActor(req);
     if (!actor) return res.status(401).json({ error: '当前账号不可用' });
 
-    const rows: any = await query('SELECT * FROM task_flows WHERE id = ?', [req.params.id]);
+    const rows: any = await query(
+      `SELECT t.*, r.admin_user_id, r.due_at AS review_due_at FROM task_flows t ${reviewJoin} WHERE t.id = ?`, [req.params.id]
+    );
     if (!rows.length) return res.status(404).json({ error: '任务不存在' });
     const task = rows[0];
     if (!(await hasAccess(task, actor))) return res.status(403).json({ error: '无权查看该任务' });
@@ -261,14 +276,26 @@ router.get('/:id', authenticate, async (req: AuthRequest, res) => {
       [task.id, task.id]
     );
 
-    const isCurrent = actor.personnelId != null && Number(task.current_personnel_id) === actor.personnelId;
+    let review;
+    if (task.review_due_at) {
+      const reviewRows: any = await query('SELECT snapshot, cost_type, period_month FROM monthly_cost_reviews WHERE task_id = ?', [task.id]);
+      const { snapshot, cost_type, period_month } = reviewRows[0];
+      const lines = cost_type === 'depreciation'
+        ? snapshot.lines.map((line: CostLine) => depreciationDetail(line, period_month))
+        : snapshot.lines;
+      review = { cost_type, year_month: period_month, lines, total: snapshot.total };
+      participants.push({ personnel_id: null, name: 'admin' });
+    }
+    const isCurrent = !review && actor.personnelId != null && Number(task.current_personnel_id) === actor.personnelId;
     res.json({
       data: {
         ...task,
+        review,
         due_date: fmtDate(task.due_date),
         steps,
         participants,
         permissions: {
+          can_confirm_cost: !!review && task.status === 'in_progress',
           can_transfer: isCurrent && task.status === 'in_progress',
           can_finish: isCurrent && task.status === 'in_progress'
         }
@@ -277,6 +304,23 @@ router.get('/:id', authenticate, async (req: AuthRequest, res) => {
   } catch (error) {
     console.error('获取任务详情错误:', error);
     res.status(500).json({ error: '获取任务详情失败' });
+  }
+});
+
+router.post('/:id/confirm-cost', authenticate, async (req: AuthRequest, res) => {
+  try {
+    const actor = await resolveActor(req);
+    const admin = actor && reviewerId(actor);
+    if (!admin) return res.status(403).json({ error: '仅指定的 admin 账号可确认' });
+    const result = await confirmMonthlyCosts(Number(req.params.id), admin, req.body?.edits);
+    if (result === 'expired') return res.status(409).json({ error: '已到自动确认时间，修改未提交' });
+    if (result === 'forbidden') return res.status(403).json({ error: '无权确认此任务' });
+    if (result !== 'posted') return res.status(409).json({ error: '该任务已处理，请刷新查看' });
+    res.json({ message: '确认成功，已写入支出明细' });
+  } catch (error: any) {
+    if (error instanceof ReviewInputError) return res.status(400).json({ error: error.message });
+    console.error('月度支出确认失败', error.code);
+    res.status(500).json({ error: '入账失败，请刷新任务后重试' });
   }
 });
 
@@ -359,6 +403,7 @@ router.post('/:id/transfer', authenticate, async (req: AuthRequest, res) => {
     const rows: any = await query('SELECT * FROM task_flows WHERE id = ?', [req.params.id]);
     if (!rows.length) return res.status(404).json({ error: '任务不存在' });
     const task = rows[0];
+    if (task.creator_type === 'system') return res.status(403).json({ error: '月度结算请使用确认入账' });
     if (task.status !== 'in_progress') return res.status(400).json({ error: '该任务已结束' });
     if (Number(task.current_personnel_id) !== actor.personnelId) {
       return res.status(403).json({ error: '仅当前处理人可以转派任务' });
@@ -411,6 +456,7 @@ router.post('/:id/finish', authenticate, async (req: AuthRequest, res) => {
     const rows: any = await query('SELECT * FROM task_flows WHERE id = ?', [req.params.id]);
     if (!rows.length) return res.status(404).json({ error: '任务不存在' });
     const task = rows[0];
+    if (task.creator_type === 'system') return res.status(403).json({ error: '月度结算请使用确认入账' });
     if (task.status !== 'in_progress') return res.status(400).json({ error: '该任务已结束' });
     if (Number(task.current_personnel_id) !== actor.personnelId) {
       return res.status(403).json({ error: '仅当前处理人可以结束任务' });

@@ -78,7 +78,7 @@
 
     <!-- 客户表格 -->
     <el-card class="table-card" shadow="hover">
-      <el-table :data="rows" :cell-style="customerCellStyle" v-loading="loading" stripe border class="customer-table">
+      <AdaptiveTable :data="rows" :cell-style="customerCellStyle" v-loading="loading" stripe border class="customer-table">
         <el-table-column :label="$t('客户名称')" min-width="180" fixed="left">
           <template #default="{ row }">
             <div class="name-cell">
@@ -147,7 +147,7 @@
         <template #empty>
           <el-empty :description="$t('暂无客户数据')" />
         </template>
-      </el-table>
+      </AdaptiveTable>
       <div class="pager">
         <el-pagination
           v-model:current-page="page"
@@ -235,7 +235,7 @@
         <!-- 名下项目回款 -->
         <div class="detail-section">
           <div class="section-title">{{ $t('名下项目回款') }}</div>
-          <el-table stripe :data="detail.projects" :cell-style="customerCellStyle" size="small" border max-height="240">
+          <AdaptiveTable stripe :data="detail.projects" :cell-style="customerCellStyle" size="small" border max-height="240">
             <el-table-column prop="project_no" :label="$t('项目编号')" width="130" />
             <el-table-column prop="project_name" :label="$t('项目名称')" min-width="180" show-overflow-tooltip />
             <el-table-column :label="$t('状态')" width="93" align="center">
@@ -258,7 +258,7 @@
             <template #empty>
               <span class="muted">{{ $t('暂无项目') }}</span>
             </template>
-          </el-table>
+          </AdaptiveTable>
         </div>
 
         <!-- 收入回款流水 -->
@@ -267,7 +267,7 @@
             {{ $t('收入回款流水') }}
             <span class="section-sub">{{ $t('共 {n} 笔', { n: incomeTotal }) }}</span>
           </div>
-          <el-table stripe :data="incomes" size="small" border max-height="260" v-loading="incomeLoading">
+          <AdaptiveTable stripe :data="incomes" size="small" border max-height="260" v-loading="incomeLoading">
             <el-table-column prop="income_id" :label="$t('收入编号')" width="130" />
             <el-table-column prop="project_name" :label="$t('项目名称')" min-width="150" show-overflow-tooltip />
             <el-table-column prop="income_category" :label="$t('收入类别')" width="110" />
@@ -291,7 +291,7 @@
             <template #empty>
               <span class="muted">{{ $t('暂无收入记录') }}</span>
             </template>
-          </el-table>
+          </AdaptiveTable>
           <div class="pager">
             <el-pagination
               v-model:current-page="incomePage"
@@ -365,6 +365,7 @@
 </template>
 
 <script setup lang="ts">
+import AdaptiveTable from '../components/AdaptiveTable.vue'
 import { progressCellStyle, type TableCellContext } from '../utils/table'
 import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'

@@ -61,7 +61,7 @@
 
     <!-- 物料列表 -->
     <el-card class="table-card" shadow="hover">
-      <el-table border
+      <AdaptiveTable border
         :data="list"
         stripe
         v-loading="loading"
@@ -130,7 +130,7 @@
             </div>
           </template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
 
       <div class="pagination-container" v-if="total > 0">
         <el-pagination
@@ -273,7 +273,7 @@
 
     <!-- 分仓库存明细 -->
     <el-dialog v-model="stocksDialogVisible" :title="stocksTitle" width="640px" class="detail-dialog">
-      <el-table :data="stocks" stripe v-loading="stocksLoading" size="small" border max-height="420">
+      <AdaptiveTable :data="stocks" stripe v-loading="stocksLoading" size="small" border max-height="420">
         <el-table-column :label="$t('仓库')" min-width="170" show-overflow-tooltip>
           <template #default="{ row }">{{ warehouseText(row) }}</template>
         </el-table-column>
@@ -285,7 +285,7 @@
         <el-table-column :label="$t('库存金额 (Rp)')" width="170" align="right">
           <template #default="{ row }">Rp {{ formatMoney(row.amount) }}</template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
       <div class="stocks-total" v-if="stocks.length">
         {{ $t('合计') }}: <b>{{ formatQty(stocksTotalQty) }}</b>
         <span class="sep">|</span>
@@ -295,7 +295,7 @@
 
     <!-- 库存流水 -->
     <el-dialog v-model="logsDialogVisible" :title="logsTitle" width="1280px" class="detail-dialog">
-      <el-table class="logs-table" :data="logs" stripe v-loading="logsLoading" size="small" border max-height="520">
+      <AdaptiveTable class="logs-table" :data="logs" stripe v-loading="logsLoading" size="small" border max-height="520">
         <el-table-column prop="created_at" :label="$t('时间')" width="160">
           <template #default="{ row }">{{ formatTime(row.created_at) }}</template>
         </el-table-column>
@@ -323,13 +323,14 @@
         </el-table-column>
         <el-table-column prop="operator" :label="$t('操作人')" width="110" show-overflow-tooltip />
         <el-table-column prop="remark" :label="$t('备注')" min-width="120" show-overflow-tooltip />
-      </el-table>
+      </AdaptiveTable>
       <el-empty v-if="logs.length === 0 && !logsLoading" :description="$t('暂无库存流水')" :image-size="120" />
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import AdaptiveTable from '../components/AdaptiveTable.vue'
 import { useI18n } from 'vue-i18n'
 const { t, locale } = useI18n()
 import { ref, reactive, computed, onMounted } from 'vue'

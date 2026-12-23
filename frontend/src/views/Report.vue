@@ -89,7 +89,8 @@
             <span class="daily-hint">{{ $t('每日明细为直接归属该项目的记录，不含平台费用分摊') }}</span>
             <el-button link type="primary" @click="closeDayMode">{{ $t('返回月度视图') }}</el-button>
           </div>
-          <el-table
+          <AdaptiveTable
+            class="project-report-table"
             :data="displayRowsMap[t.key]"
             v-loading="loading || dayMode.loading"
             border
@@ -103,7 +104,7 @@
             <el-table-column
               prop="parent_name"
               :label="firstColLabel(t.key)"
-              width="100"
+              width="176"
               fixed
               show-overflow-tooltip
               header-align="center"
@@ -113,13 +114,19 @@
                 <span v-if="row._eq">{{ row._eqCode || '-' }}</span>
                 <span v-else-if="row._eqNote" class="zero-text">{{ row._eqNote }}</span>
                 <span v-else-if="row._cat">{{ row._category }}</span>
-                <span v-else :class="{ 'zero-text': !row.parent_name }">{{ row.parent_name || '-' }}</span>
+                <span
+                  v-else
+                  class="parent-name"
+                  :class="{ 'zero-text': !row.parent_name }"
+                  :style="{ '--parent-span': row._parentSpan || 1 }"
+                  :title="row.parent_name"
+                >{{ row.parent_name || '-' }}</span>
               </template>
             </el-table-column>
             <el-table-column
               prop="project_name"
               :label="secondColLabel(t.key)"
-              width="140"
+              width="176"
               fixed
               show-overflow-tooltip
               header-align="center"
@@ -147,10 +154,10 @@
                     v-if="t.key === 'cost' && row.project_id != null"
                     type="primary"
                     class="proj-link"
-                    :title="$t('弹出支出汇总')"
+                    :title="`${row.project_name} · ${$t('弹出支出汇总')}`"
                     @click="goCostSummary(row)"
                   >{{ row.project_name }}</el-link>
-                  <span v-else :class="{ 'zero-text': !row.hasData }">{{ row.project_name }}</span>
+                  <span v-else :class="{ 'zero-text': !row.hasData }" :title="row.project_name">{{ row.project_name }}</span>
                 </div>
               </template>
             </el-table-column>
@@ -166,7 +173,7 @@
             >
               <template #header>
                 <div class="mhead" :class="{ 'has-drill': t.key === 'income' }">
-                  <span>{{ m }}月(Rp)</span>
+                  <span :title="`${m}月(Rp)`">{{ m }}月<span class="month-unit">(Rp)</span></span>
                   <!-- 每日明细下钻箭头：仅收入标签页提供 -->
                   <el-button
                     v-if="t.key === 'income'"
@@ -212,6 +219,7 @@
               :key="'d' + d"
               :prop="`day${d}`"
               :label="`${d}日`"
+              label-class-name="day-heading"
               min-width="72"
               align="right"
               header-align="center"
@@ -277,7 +285,7 @@
                 <span v-else class="total-cell">{{ formatMoney(row.platformTotal) }}</span>
               </template>
             </el-table-column>
-          </el-table>
+          </AdaptiveTable>
         </el-tab-pane>
       </el-tabs>
     </el-card>
@@ -301,6 +309,7 @@
 </template>
 
 <script setup lang="ts">
+import AdaptiveTable from '../components/AdaptiveTable.vue'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick, watch, defineAsyncComponent } from 'vue'
@@ -348,9 +357,13 @@ const updateTableHeight = () => {
   }
   cellPad.value = 4
   if (!el) return
-  const top = el.getBoundingClientRect().top
-  // 卡片内边距 + 标签头 + 底部留白
-  tableMaxH.value = Math.max(320, window.innerHeight - top - 92)
+  // 以可见表格的实际起点计算，包含标签栏和逐日视图提示栏的高度。
+  const current = Array.from(el.querySelectorAll<HTMLElement>('.adaptive-table')).find(t => t.offsetWidth)
+  const main = el.closest('.el-main')
+  if (!current || !main) return
+  const top = current.getBoundingClientRect().top + main.scrollTop
+  const padding = parseFloat(getComputedStyle(main).paddingBottom) + parseFloat(getComputedStyle(current.closest('.el-card__body')!).paddingBottom)
+  tableMaxH.value = Math.max(260, Math.floor(main.getBoundingClientRect().bottom - top - padding - 3))
 }
 
 // 全屏切换（CSS 覆盖层方式：保留悬浮 tooltip 可用，原生 Fullscreen API 会让 body 层 tooltip 不可见）
@@ -891,7 +904,7 @@ watch(activeTab, (tab) => {
   if (dayMode.active) closeDayMode()
   if (tab !== 'income') expandedKeys.income.clear()
   if (tab !== 'cost') expandedKeys.cost.clear()
-  if (isFullscreen.value) nextTick(updateTableHeight)
+  nextTick(updateTableHeight)
 })
 </script>
 
@@ -1021,7 +1034,6 @@ watch(activeTab, (tab) => {
 }
 
 .table-card {
-  margin-bottom: 16px;
   position: relative;
 }
 
@@ -1139,14 +1151,35 @@ watch(activeTab, (tab) => {
 
 .total-cell {
   font-weight: 600;
-  display: block;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* 月份表头：标题 + 向左下钻箭头（常驻显示，点击进入当月逐日视图）；
    箭头绝对定位不占布局宽度，标题单行不折行 */
+.table-card :deep([data-dense] .mhead .month-unit) { display: none; }
+.table-card :deep([data-dense] th.el-table__cell .cell) {
+  font-size: 11px;
+  padding-inline: 0 !important;
+}
+.table-card :deep([data-dense] .mhead-drill) { right: 0; }
+@media (max-width: 1440px) {
+  .table-card :deep([data-dense] th.day-heading .cell) {
+    font-size: 10px;
+    font-weight: 500;
+  }
+}
+.table-card :deep([data-dense] :is(.pay-text, .num-cell, .total-cell)) {
+  font-family: Arial, sans-serif;
+  font-size: 11px;
+}
+@media (max-height: 820px) {
+  .report .summary-row { margin-bottom: 8px; gap: 8px; }
+  .report .summary-card { padding: 5px 8px; gap: 6px; }
+  .report .card-icon { width: 32px; height: 32px; }
+  .report .summary-label { margin-bottom: 2px; font-size: 12px; }
+  .report .summary-value { font-size: 15px; }
+  .report .metric-tabs :deep(.el-tabs__item) { height: 30px; }
+  .report .metric-tabs :deep(.el-tabs__header) { margin-bottom: 6px; }
+}
 .mhead {
   position: relative;
   white-space: nowrap;
@@ -1157,7 +1190,7 @@ watch(activeTab, (tab) => {
 }
 .mhead-drill {
   position: absolute;
-  right: -4px;
+  right: -2px;
   top: 50%;
   transform: translateY(-50%);
   padding: 0 1px !important;
@@ -1200,6 +1233,18 @@ watch(activeTab, (tab) => {
   padding: 20px;
 }
 
+/* 母项目可利用合并行的高度换行，避免把其他行撑高。 */
+.parent-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: calc(var(--parent-span) * var(--parent-lines, 1));
+  line-height: 14px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  overflow: hidden;
+}
+
 /* 项目列：下钻箭头 + 名称 */
 .proj-cell {
   display: flex;
@@ -1207,6 +1252,12 @@ watch(activeTab, (tab) => {
   align-items: center;
   gap: 2px;
   min-width: 0;
+}
+.proj-cell > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* 支出标签：子项目名超链接（点击跳转支出汇总），长名称省略号 + 原生 title 提示 */

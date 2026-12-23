@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { travelCodes } from '../services/expenseReimbursements';
 import { query } from '../config/database';
 import { authenticate, authorize } from '../middleware/auth';
 import { logOperation } from '../middleware/operationLogger';
@@ -46,14 +47,16 @@ const COST_STATUS_EXPR = `CASE
       ELSE 'normal'
     END`;
 
-// 人员年度费用口径：劳保费 + 差旅细分行（字典撤销机票/酒店住宿后归档为差旅交通费，
-// 凭 description 中系统追加的「住宿起止/行程」标记识别）；兼容历史机票/酒店住宿行
-const YEAR_COST_TYPE_COND = `(expense_type IN ('机票', '酒店住宿', '劳保费')
-  OR (expense_type = '差旅交通费' AND (description LIKE '%| 住宿起止：%' OR description LIKE '住宿起止：%' OR description LIKE '%| 行程：%' OR description LIKE '行程：%')))`
+// 新报销按每条支出的事由统计。只有历史差旅记录才按系统追加的文本标记识别。
 const YEAR_COST_TYPE_EXPR = `CASE
-  WHEN expense_type = '差旅交通费' AND (description LIKE '%| 住宿起止：%' OR description LIKE '住宿起止：%') THEN '酒店住宿'
-  WHEN expense_type = '差旅交通费' AND (description LIKE '%| 行程：%' OR description LIKE '行程：%') THEN '机票'
-  ELSE expense_type END`
+  WHEN expense_type <> '差旅交通费' OR expense_type IS NULL THEN expense_type
+  WHEN cost_type = '${travelCodes.住宿}' THEN '酒店住宿'
+  WHEN cost_type = '${travelCodes.机票}' THEN '机票'
+  WHEN cost_type = '${travelCodes.其他}' THEN NULL
+  WHEN description LIKE '%| 住宿起止：%' OR description LIKE '住宿起止：%' THEN '酒店住宿'
+  WHEN description LIKE '%| 行程：%' OR description LIKE '行程：%' THEN '机票'
+  ELSE NULL END`;
+const YEAR_COST_TYPE_COND = `(${YEAR_COST_TYPE_EXPR}) IN ('机票', '酒店住宿', '劳保费')`;
 
 // 获取人员档案列表
 router.get('/', authenticate, async (req, res) => {
@@ -296,7 +299,7 @@ router.put('/:id', authenticate, authorize('admin'), async (req, res) => {
   }
 });
 
-// 年度费用汇总：机票次数/金额 + 酒店住宿 + 劳保费，实时取自费用报销归档的支出明细（cost_records，差旅细分行按标记还原类型）
+// 年度费用汇总：机票次数/金额 + 酒店住宿 + 劳保费，实时取自费用报销归档的支出明细（cost_records，差旅按事由归类）
 router.get('/:id/cost-summary', authenticate, async (req, res) => {
   try {
     const { id } = req.params;

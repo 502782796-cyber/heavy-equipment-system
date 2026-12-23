@@ -1074,7 +1074,7 @@ router.get('/profit-summary', authenticate, async (req, res) => {
 
 // ===== 报表下钻：项目支出类别明细（支出标签页展开/支出汇总页：支出类别×消费类型×12 个月）=====
 // project_id 可选：不传时汇总全部子项目（排除母项目/平台，与报表口径一致），并附平台支出汇总行
-// 折旧记录（expense_type='设备折旧'）虽按设备逐台记账，这里按类型聚合为全部设备合计的一条
+// 按类型汇总折旧，兼容逐台和按项目入账的记录
 router.get('/project-cost-detail', authenticate, async (req, res) => {
   try {
     const pid = req.query.project_id ? Number(req.query.project_id) : null;
@@ -1206,7 +1206,7 @@ router.get('/project-cost-detail', authenticate, async (req, res) => {
 });
 
 // ===== 支出汇总下钻：设备折旧 / 平台费用分摊 的原始记录明细 =====
-// kind=depreciation：折旧逐台记录（含设备编码/名称/所属项目）；kind=platform：平台项目原始支出（分摊来源）
+// kind=depreciation：按确认快照还原逐台折旧（含设备编码/名称/所属项目）；kind=platform：平台项目原始支出（分摊来源）
 router.get('/cost-type-detail', authenticate, async (req, res) => {
   try {
     const pid = req.query.project_id ? Number(req.query.project_id) : null;
@@ -1223,15 +1223,32 @@ router.get('/cost-type-detail', authenticate, async (req, res) => {
     const lastDay = `${y}-12-31`;
     let rows: any;
     if (kind === 'depreciation') {
+      // 新版项目合计只展开最后一次已确认快照；历史逐台记录和手工费用沿用原值。
       const grouped: any = await query(`
-        SELECT c.equipment_id, e.equipment_id AS equipment_code, e.equipment_name,
-               t.type_name AS equipment_type, MONTH(c.cost_date) AS m, SUM(c.amount) AS total
-        FROM cost_records c
-        LEFT JOIN equipment e ON e.id = c.equipment_id
+        SELECT d.equipment_id, e.equipment_id AS equipment_code, e.equipment_name,
+               t.type_name AS equipment_type, d.m, SUM(d.amount) AS total
+        FROM (
+          SELECT COALESCE(l.equipment_id, c.equipment_id) AS equipment_id,
+                 MONTH(c.cost_date) AS m, COALESCE(l.amount, c.amount) AS amount
+          FROM cost_records c
+          LEFT JOIN monthly_cost_reviews r
+            ON c.cost_type = 'depreciation' AND c.equipment_id IS NULL
+            AND c.cost_id = CONCAT('DEPR-', DATE_FORMAT(c.cost_date,'%Y-%m'), '-', c.project_id)
+            AND r.task_id = (
+              SELECT MAX(prev.task_id) FROM monthly_cost_reviews prev
+              WHERE prev.cost_type = 'depreciation' AND prev.confirmed_at IS NOT NULL
+                AND prev.period_month = DATE_FORMAT(c.cost_date,'%Y-%m')
+            )
+          LEFT JOIN JSON_TABLE(COALESCE(r.snapshot, JSON_OBJECT()), '$.lines[*]' COLUMNS (
+            project_id INT PATH '$.projectId', equipment_id INT PATH '$.equipmentId',
+            amount DECIMAL(15,2) PATH '$.amount'
+          )) AS l ON l.project_id = c.project_id
+          WHERE c.status = 'active' AND c.expense_type = '设备折旧' AND c.project_id = ? AND c.cost_date BETWEEN ? AND ?
+        ) d
+        LEFT JOIN equipment e ON e.id = d.equipment_id
         LEFT JOIN equipment_types t ON t.id = e.equipment_type_id
-        WHERE c.status = 'active' AND c.expense_type = '设备折旧' AND c.project_id = ? AND c.cost_date BETWEEN ? AND ?
-        GROUP BY c.equipment_id, e.equipment_id, e.equipment_name, t.type_name, MONTH(c.cost_date)
-        ORDER BY e.equipment_id, m
+        GROUP BY d.equipment_id, e.equipment_id, e.equipment_name, t.type_name, d.m
+        ORDER BY e.equipment_id, d.m
       `, [pid, firstDay, lastDay]);
       // 透视：设备 × 1-12 月折旧矩阵（未挂设备的记录归入“未指定设备”行）
       const eqMap = new Map<string, any>();

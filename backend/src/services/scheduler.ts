@@ -4,6 +4,7 @@
  * - 同一任务上一次未结束时，本次定时触发记为「跳过」，手动执行则提示稍后再试
  * - 每次执行写入 scheduled_task_logs，并回写 scheduled_tasks 的最近执行状态，供页面监测
  */
+import { checkDueMonthlyCosts } from './monthlyCostReviews';
 import { query } from '../config/database';
 import { parseCron, cronMatches, ParsedCron } from '../utils/cron';
 import { TASK_DEFINITIONS, TASK_MAP } from './scheduledTasks';
@@ -136,6 +137,7 @@ function checkMinute(minuteTs: number) {
 }
 
 function tick() {
+  void checkDueMonthlyCosts();
   lastTickAt = new Date();
   const cur = Math.floor(Date.now() / MINUTE) * MINUTE;
   // 事件循环被阻塞跨过整分时补查错过的分钟（最多回补 5 分钟）
@@ -195,6 +197,7 @@ export async function startScheduler(dispatch = true): Promise<void> {
   startedAt = new Date();
   lastTickAt = startedAt;
   lastCheckedMinute = Math.floor(Date.now() / MINUTE) * MINUTE; // 启动当分钟不补触发
+  void checkDueMonthlyCosts(); // 重启补处理已经到期的待办
   scheduleNextTick();
   console.log(`[定时任务] 调度器已启动，共 ${cache.size} 个任务，已启用 ${Array.from(cache.values()).filter(t => t.enabled).length} 个`);
 }

@@ -79,7 +79,7 @@
       </el-row>
 
       <!-- 日志列表 -->
-      <el-table border :data="logList" v-loading="loading" stripe show-overflow-tooltip>
+      <AdaptiveTable border :data="logList" v-loading="loading" stripe show-overflow-tooltip>
         <el-table-column prop="id" label="ID" width="100" />
         <el-table-column prop="username" :label="$t('操作用户')" min-width="120" />
         <el-table-column :label="$t('操作类型')" width="120">
@@ -106,7 +106,7 @@
             <el-button link type="primary" @click="handleViewDetail(row)">{{ $t('详情') }}</el-button>
           </template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
 
       <!-- 分页器 -->
       <div class="pagination-container">
@@ -153,6 +153,7 @@
 </template>
 
 <script setup lang="ts">
+import AdaptiveTable from '../components/AdaptiveTable.vue'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { ref, computed, onMounted } from 'vue'

@@ -38,11 +38,12 @@
             </el-tooltip>
             <span v-if="scheduler.last_tick_at" class="sub-text">{{ $t('最近检查') }}：{{ fmt(scheduler.last_tick_at) }}</span>
           </div>
+          <div v-if="!isAdmin" class="sub-text">{{ $t('仅管理员可修改周期、启停或手动执行任务') }}</div>
           <el-button size="small" @click="refreshAll" :loading="loading"><el-icon><Refresh /></el-icon>{{ $t('刷新') }}</el-button>
         </div>
       </template>
 
-      <el-table border :data="tasks" v-loading="loading && !tasks.length" stripe class="compact-table task-table" :max-height="taskTableMaxHeight">
+      <AdaptiveTable border :data="tasks" v-loading="loading && !tasks.length" stripe class="compact-table task-table" :max-height="taskTableMaxHeight">
         <el-table-column :label="$t('任务名称')" min-width="160">
           <template #default="{ row }">
             <span class="task-name">{{ $t(row.task_name) }}</span>
@@ -108,8 +109,7 @@
             <el-button link type="primary" @click="viewLogs(row)">{{ $t('执行记录') }}</el-button>
           </template>
         </el-table-column>
-      </el-table>
-      <div v-if="!isAdmin" class="hint">{{ $t('仅管理员可修改周期、启停或手动执行任务') }}</div>
+      </AdaptiveTable>
     </el-card>
 
     <!-- 执行记录 -->
@@ -126,7 +126,7 @@
       </template>
 
       <div ref="logTableWrapRef" class="log-table-wrap">
-        <el-table border :data="logs" v-loading="logLoading" stripe class="compact-table" :height="logTableHeight">
+        <AdaptiveTable border :data="logs" v-loading="logLoading" stripe class="compact-table" :height="logTableHeight">
         <el-table-column prop="id" label="ID" width="80" />
         <el-table-column :label="$t('任务')" min-width="150" show-overflow-tooltip>
           <template #default="{ row }">{{ row.task_name ? $t(row.task_name) : row.task_key }}</template>
@@ -159,7 +159,7 @@
             <el-button link type="primary" @click="showLogDetail(row)">{{ $t('详情') }}</el-button>
           </template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
       </div>
 
       <div class="pagination-container">
@@ -271,6 +271,7 @@
 </template>
 
 <script setup lang="ts">
+import AdaptiveTable from '../components/AdaptiveTable.vue'
 import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import dayjs from 'dayjs'
@@ -414,7 +415,9 @@ async function toggleEnabled(row: any, val: boolean) {
 
 async function handleRun(row: any) {
   try {
-    await ElMessageBox.confirm(t('确定立即执行「{name}」吗？', { name: t(row.task_name) }), t('提示'), { type: 'warning' })
+    const review = ['equipment_depreciation_allocate', 'personnel_cost_allocate'].includes(row.task_key)
+    const msg = t('确定立即执行「{name}」吗？', { name: t(row.task_name) })
+    await ElMessageBox.confirm(review ? msg + t('提交 admin 确认，满 72 小时未确认将自动入账。') : msg, t('提示'), { type: 'warning' })
   } catch {
     return
   }
@@ -535,23 +538,19 @@ const logCardRef = ref<any>(null)
 const pageRef = ref<HTMLElement | null>(null)
 const logTableWrapRef = ref<HTMLElement | null>(null)
 const logTableHeight = ref<number | undefined>(undefined)
-// 任务表格上限（任务多时内部滚动），由页面剩余高度动态分配，兼容笔记本小屏
-const taskTableMaxHeight = ref(240)
+// 挂载后再设置实测上限，避免 Element Plus 延迟写入初始高度，覆盖首次测量结果。
+const taskTableMaxHeight = ref<number>()
 let logResizeObserver: ResizeObserver | null = null
 let pageResizeObserver: ResizeObserver | null = null
 
-/** 两个表格在固定页高内分担空间：任务表格封顶 320，执行记录表格吃满剩下的高度 */
+// 两张表共享剩余高度，先为默认的 10 条执行记录留出表头和行高。
 const recalcTableHeights = () => {
-  const pageEl = pageRef.value
-  if (!pageEl) return
-  const inner = pageEl.clientHeight - 32 // 减去容器上下 padding
-  const statH = (pageEl.querySelector('.stat-grid') as HTMLElement | null)?.offsetHeight ?? 64
-  // 执行记录筛选行已移除，不再扣除 filterH；释放的高度全部分给任务列表
-  // 两个卡片头 + 两个 body 内边距 + 两个表头 + 分页 + 卡片间距
-  const cardChrome = 96 + 64 + 80 + 42 + 24
-  const tableArea = inner - statH - 12 - cardChrome
-  // 保留 80 给执行记录表（至少 3 行），其余全给任务列表，便于一次看完所有任务
-  taskTableMaxHeight.value = Math.max(90, Math.min(320, tableArea - 80))
+  const task = pageRef.value?.querySelector<HTMLElement>('.task-table')
+  const log = logTableWrapRef.value
+  if (!task || !log) return
+  const area = task.offsetHeight + log.clientHeight
+  const reserve = Math.max(window.innerHeight < 700 ? 205 : 222, Math.floor(area / 2))
+  taskTableMaxHeight.value = Math.max(90, Math.min(360, area - reserve))
 }
 
 async function loadLogs(silent = false) {
@@ -623,7 +622,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .scheduled-tasks {
-  padding: 16px;
+  padding: 0;
   /* 整页固定为可视区域高度：内容不再撑出页面滚动条，表格在卡片内部滚动 */
   height: 100%;
   min-height: 0;
@@ -691,7 +690,7 @@ onBeforeUnmount(() => {
 }
 
 .table-card :deep(.el-card__header) {
-  padding: 12px 16px;
+  padding: 6px 12px;
 }
 
 .table-card :deep(.el-card__body) {
@@ -779,12 +778,6 @@ onBeforeUnmount(() => {
   color: #c0c4cc;
 }
 
-.hint {
-  margin-top: 10px;
-  font-size: 12px;
-  color: #909399;
-}
-
 .compact-table :deep(.el-table__cell) {
   padding: 4px 0;
 }
@@ -816,8 +809,13 @@ onBeforeUnmount(() => {
 /* 笔记本小屏：进一步压缩概览卡片与间距，把高度留给两张表格 */
 @media (max-height: 820px) {
   .stat-card {
-    padding: 6px 10px;
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    align-items: center;
+    padding: 3px 10px;
   }
+  .table-card :deep(.el-card__header) { padding: 3px 12px; }
   .stat-value {
     font-size: 18px;
   }

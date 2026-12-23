@@ -1,5 +1,5 @@
 <template>
-  <div class="summary-page">
+  <div class="summary-page" :class="{ 'show-report': domain === 'profit' || (domain === 'income' && activeView === 'table') }">
     <!-- 共享筛选栏：年份 + 项目 + 刷新/导出 + 域切换 + 视图切换 全部单行；对三个域同时生效 -->
     <el-card class="filter-card" shadow="never">
       <div class="filter-row">
@@ -158,6 +158,19 @@ onMounted(async () => {
   padding: 0;
 }
 
+.summary-page.show-report {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.show-report .income-summary,
+.show-report .profit-summary {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
 .filter-card {
   margin-bottom: 16px;
 }
@@ -227,6 +240,12 @@ onMounted(async () => {
   border-radius: 10px;
   background: #EDF2F7;
   box-shadow: inset 0 1px 2px rgba(9, 30, 66, 0.06);
+}
+
+.toolbar-switches:has(.is-income) { max-width: 100%; }
+.toolbar-switches:has(.is-income) :is(.domain-switch, .view-switch) {
+  min-width: 0;
+  flex-shrink: 1;
 }
 
 .domain-switch-thumb {

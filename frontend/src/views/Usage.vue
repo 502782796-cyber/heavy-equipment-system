@@ -15,7 +15,7 @@
         </el-form>
       </div>
 
-      <el-table border :data="paginatedList" v-loading="loading" stripe>
+      <AdaptiveTable border :data="paginatedList" v-loading="loading" stripe>
         <el-table-column prop="usage_id" :label="$t('使用 ID')" width="150" />
         <el-table-column prop="equipment_name" :label="$t('设备名称')" />
         <el-table-column prop="project_name" :label="$t('项目')" />
@@ -35,7 +35,7 @@
             <el-button v-if="row.usage_status === 'using'" link type="warning" @click="handleCheckout(row)">{{ $t('签退') }}</el-button>
           </template>
         </el-table-column>
-      </el-table>
+      </AdaptiveTable>
 
       <!-- 分页器 -->
       <div class="pagination-container">
@@ -103,6 +103,7 @@
 </template>
 
 <script setup lang="ts">
+import AdaptiveTable from '../components/AdaptiveTable.vue'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { ref, reactive, computed, onMounted } from 'vue'

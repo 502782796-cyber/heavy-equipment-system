@@ -3,7 +3,10 @@
     <!-- 侧边栏 -->
     <el-aside :width="collapsed ? '64px' : asideWidth" class="aside" :class="{ collapsed }">
       <!-- Logo 区 -->
-      <div class="logo">
+      <div v-if="showGroupLogo" class="logo screen-logo">
+        <GroupLogo />
+      </div>
+      <div v-else-if="route.path !== '/bigscreen'" class="logo">
         <div class="logo-icon-wrap">
           <el-icon><OfficeBuilding /></el-icon>
         </div>
@@ -166,7 +169,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onMounted, onBeforeUnmount, provide, ref, watch } from 'vue'
+import GroupLogo from '../components/GroupLogo.vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
@@ -191,6 +195,9 @@ const COLLAPSE_KEY = 'sidebar_collapsed'
 // 历史版本误将语言与侧栏收起共用 '***' 键名互相覆盖（语言每次启动被重置），清理脏键
 localStorage.removeItem('***')
 const collapsed = ref(localStorage.getItem(COLLAPSE_KEY) === '1')
+// 大屏仅在侧栏展开时使用侧栏标识，其余情况由大屏顶栏展示。
+const showGroupLogo = computed(() => route.path === '/bigscreen' && !collapsed.value)
+provide('groupLogoInSidebar', showGroupLogo)
 // 英文/印尼语的菜单文案明显更长，切到这两种语言时把侧边栏放宽，避免菜单折行、品牌名被截断
 const asideWidth = computed(() => (locale.value === 'zh-CN' ? '220px' : '264px'))
 const toggleCollapse = () => {
@@ -346,6 +353,12 @@ const handleCommand = async (command: string) => {
   overflow: hidden;
   white-space: nowrap;
 }
+
+.screen-logo {
+  height: 56px;
+  justify-content: center;
+}
+.screen-logo img { width: 154px; }
 
 /* 收起状态：Logo 居中 */
 .aside.collapsed .logo {
